@@ -66,6 +66,8 @@ assert.doesNotMatch(accounts, /family-cash-expense/);
 assert.match(accounts, /DatePickerField testID="account-date"/);
 assert.match(familyBudgetAdmin, /family-cash-expense-admin/);
 assert.match(familyBudgetAdmin, /DatePickerField testID="family-cash-date"/);
+assert.match(familyBudgetAdmin, /category_id: cashCategoryId/);
+assert.match(familyBudgetAdmin, /family-cash-category-/);
 assert.match(familyBudgetAdmin, /actual_value/);
 assert.match(familyBudgetAdmin, /section-actual-total/);
 assert.match(datePicker, /return year && month && day \? `\$\{day\}\/\$\{month\}\/\$\{year\}`/);

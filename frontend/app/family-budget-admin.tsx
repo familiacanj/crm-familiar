@@ -49,6 +49,7 @@ export default function Lancar() {
   const [copying, setCopying] = useState(false);
   const [cashAmount, setCashAmount] = useState("");
   const [cashDescription, setCashDescription] = useState("");
+  const [cashCategoryId, setCashCategoryId] = useState<string | null>(null);
   const [initialCashDate] = useState(todayLocalIso);
   const [cashDate, setCashDate] = useState(initialCashDate);
   const [cashError, setCashError] = useState<string | null>(null);
@@ -78,8 +79,8 @@ export default function Lancar() {
 
   const saveCashExpense = async () => {
     const amount = Number(cashAmount.trim().replace(/\./g, "").replace(",", "."));
-    if (!Number.isFinite(amount) || amount <= 0 || !cashDescription.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(cashDate)) {
-      setCashError("Informe a data, o valor e a descrição da despesa.");
+    if (!Number.isFinite(amount) || amount <= 0 || !cashDescription.trim() || !cashCategoryId || !/^\d{4}-\d{2}-\d{2}$/.test(cashDate)) {
+      setCashError("Informe a data, o valor, a descrição e a categoria da despesa.");
       return;
     }
     setCashBusy(true);
@@ -88,12 +89,13 @@ export default function Lancar() {
     cashKey.current ??= "family-cash:" + user?.user_id + ":" + Date.now();
     try {
       await api("/family/cash-expenses", { method: "POST", body: {
-        amount, description: cashDescription.trim(), occurred_on: cashDate, category_id: null,
+        amount, description: cashDescription.trim(), occurred_on: cashDate, category_id: cashCategoryId,
         idempotency_key: cashKey.current,
       } });
       cashKey.current = null;
       setCashAmount("");
       setCashDescription("");
+      setCashCategoryId(null);
       setCashDate(initialCashDate);
       setCashFeedback("Saída do caixa familiar registrada.");
       await invalidateAll();
@@ -105,12 +107,13 @@ export default function Lancar() {
   };
 
   const rows = q.data?.sections[section] ?? [];
+  const cashCategories = [...(q.data?.sections.fixed ?? []), ...(q.data?.sections.variable ?? [])];
   const total = rows.reduce((s, r) => s + r.value, 0);
   const actualTotal = rows.reduce((s, r) => s + (r.actual_value ?? 0), 0);
   const isIncome = section === "income";
   const canManageFamily = user?.family_role === "owner" || user?.family_role === "admin";
   const leaveFamily = () => {
-    const hasUnsavedInfo = Boolean(cashAmount.trim() || cashDescription.trim() || cashDate !== initialCashDate);
+    const hasUnsavedInfo = Boolean(cashAmount.trim() || cashDescription.trim() || cashCategoryId || cashDate !== initialCashDate);
     if (hasUnsavedInfo) setLeaveConfirmation(true);
     else router.replace("/(tabs)/familia");
   };
@@ -229,6 +232,23 @@ export default function Lancar() {
                 <TextInput testID="family-cash-amount" accessibilityLabel="Valor da saída do caixa" keyboardType="decimal-pad" value={cashAmount} onChangeText={setCashAmount} style={styles.cashInput} placeholder="0,00" placeholderTextColor={colors.muted} />
                 <Text style={styles.cashLabel}>Descrição</Text>
                 <TextInput testID="family-cash-description" accessibilityLabel="Descrição da saída do caixa" value={cashDescription} onChangeText={setCashDescription} style={styles.cashInput} placeholder="Ex.: conta de água" placeholderTextColor={colors.muted} />
+                <Text style={styles.cashLabel}>Categoria do orçamento</Text>
+                <Text style={styles.cashHelp}>Escolha a categoria para o realizado aparecer no orçamento e nos relatórios.</Text>
+                <View style={styles.cashCategoryRow}>
+                  {cashCategories.map((category) => {
+                    const selected = cashCategoryId === category.id;
+                    return (
+                      <Tap
+                        key={category.id}
+                        testID={`family-cash-category-${category.id}`}
+                        onPress={() => setCashCategoryId(selected ? null : category.id)}
+                        style={[styles.cashCategoryChip, selected && styles.cashCategoryChipOn]}
+                      >
+                        <Text style={[styles.cashCategoryText, selected && styles.cashCategoryTextOn]}>{category.name}</Text>
+                      </Tap>
+                    );
+                  })}
+                </View>
                 <BigButton testID="family-cash-expense-save" title="Registrar saída do caixa" icon="cash-minus" variant="secondary" onPress={() => void saveCashExpense()} loading={cashBusy} />
                 {cashError ? <Text style={styles.cashError} testID="family-cash-error">{cashError}</Text> : null}
                 {cashFeedback ? <Text style={styles.cashFeedback} testID="family-cash-feedback">{cashFeedback}</Text> : null}
@@ -291,6 +311,11 @@ const useStyles = makeStyles((c) => ({
   cashTitle: { fontFamily: FONT.xbold, fontSize: 20, color: c.onSurface },
   cashHelp: { fontFamily: FONT.regular, fontSize: 14, color: c.muted },
   cashLabel: { fontFamily: FONT.bold, fontSize: 15, color: c.onSurface },
+  cashCategoryRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  cashCategoryChip: { minHeight: 40, paddingHorizontal: 12, borderRadius: 999, justifyContent: "center", backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
+  cashCategoryChipOn: { backgroundColor: c.brandPrimary, borderColor: c.brandPrimary },
+  cashCategoryText: { fontFamily: FONT.bold, fontSize: 14, color: c.onSurface },
+  cashCategoryTextOn: { color: c.onBrandPrimary },
   cashInput: { minHeight: 48, borderRadius: 13, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, paddingHorizontal: 12, fontFamily: FONT.regular, fontSize: 16, color: c.onSurface },
   cashError: { fontFamily: FONT.bold, fontSize: 15, color: c.error },
   cashFeedback: { fontFamily: FONT.bold, fontSize: 15, color: c.success },

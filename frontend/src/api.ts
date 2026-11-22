@@ -98,6 +98,7 @@ export type Row = {
   kind: "member" | "income_extra" | "fixed" | "variable";
   default_value: number;
   value: number;
+  actual_value: number;
   overridden: boolean;
   member_id?: string | null;
   due_day?: number | null;
@@ -140,8 +141,14 @@ export type MonthData = {
     fixed: number;
     variable: number;
     expenses: number;
+    planned_expenses: number;
+    actual_fixed: number;
+    actual_variable: number;
+    actual_expenses: number;
+    actual_balance: number;
     balance: number;
     pct: number | null;
+    actual_pct: number | null;
     status: "" | "POSITIVO" | "NEGATIVO";
   };
 };

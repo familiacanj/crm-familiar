@@ -17,9 +17,9 @@ export const useFamilyReimbursements = (enabled = true) =>
 
 export type YearData = {
   year: number;
-  months: { month: number; income: number; expenses: number; fixed: number; variable: number; balance: number; status: string }[];
-  totals: { income: number; expenses: number; balance: number; pct: number | null };
-  breakdown: { id: string; name: string; icon: string; kind: string; value: number; pct: number }[];
+  months: { month: number; income: number; expenses: number; planned_expenses: number; actual_expenses: number; fixed: number; variable: number; balance: number; actual_balance: number; status: string }[];
+  totals: { income: number; expenses: number; planned_expenses: number; actual_expenses: number; balance: number; actual_balance: number; pct: number | null; actual_pct: number | null };
+  breakdown: { id: string; name: string; icon: string; kind: string; value: number; actual_value: number; pct: number; actual_pct: number }[];
 };
 export type PersonalYearData = YearData;
 

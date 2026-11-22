@@ -2183,13 +2183,78 @@ async def load(family_id: str, year: int):
     return members, cats, emap
 
 
-def compute_month(month: int, members, cats, emap) -> dict:
+def _movement_date(value) -> date | None:
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if value:
+        try:
+            return date.fromisoformat(str(value)[:10])
+        except ValueError:
+            return None
+    return None
+
+
+def family_budget_actuals(movements: list[dict], paid_bills: list[dict], cats: list[dict], emap: dict, year: int) -> dict:
+    """Build one actual-by-category view without changing planned budget rows.
+
+    Direct member expenses and family-cash expenses are already shared family
+    movements. A bill marked paid is also an actual, unless a corresponding
+    family-cash movement exists; that guard keeps the two existing payment
+    mechanisms from counting the same bill twice.
+    """
+    actuals: dict[tuple[int, str], float] = {}
+    cash_payment_keys: set[tuple[int, str]] = set()
+    for movement in movements:
+        movement_date = _movement_date(movement.get("occurred_on"))
+        category_id = movement.get("category_id")
+        if movement_date is None or movement_date.year != year or not category_id:
+            continue
+        if movement.get("kind") not in {"direct_family_expense", "family_cash_expense"}:
+            continue
+        key = (movement_date.month, category_id)
+        actuals[key] = actuals.get(key, 0.0) + float(movement.get("amount") or 0)
+        if movement.get("kind") == "family_cash_expense":
+            cash_payment_keys.add(key)
+
+    category_by_id = {category["category_id"]: category for category in cats}
+    for paid_bill in paid_bills:
+        category_id = paid_bill.get("category_id")
+        month = paid_bill.get("month")
+        category = category_by_id.get(category_id)
+        if not category or not isinstance(month, int) or not 1 <= month <= 12:
+            continue
+        key = (month, category_id)
+        if key in cash_payment_keys:
+            continue
+        override = emap.get(key)
+        value = override if override is not None else category.get("default_value", 0)
+        actuals[key] = actuals.get(key, 0.0) + float(value or 0)
+    return actuals
+
+
+async def load_family_budget_actuals(family_id: str, year: int, cats: list[dict], emap: dict) -> dict:
+    start = date(year, 1, 1)
+    end = date(year + 1, 1, 1)
+    movements = await db.family_financial_movements.find({
+        "family_id": family_id,
+        "kind": {"$in": ["direct_family_expense", "family_cash_expense"]},
+        "occurred_on": {"$gte": start, "$lt": end},
+    }, NOID).to_list(10000)
+    paid_bills = await db.bill_payments.find({"family_id": family_id, "year": year}, NOID).to_list(5000)
+    return family_budget_actuals(movements, paid_bills, cats, emap, year)
+
+
+def compute_month(month: int, members, cats, emap, actuals: dict | None = None) -> dict:
+    actuals = actuals or {}
     income, fixed, variable = [], [], []
     for m in members:
         ov = emap.get((month, m["member_id"]))
         income.append({"ref_type": "member", "id": m["member_id"], "name": m["name"], "icon": "account",
                        "color": m.get("color"), "photo_url": m.get("photo_url"), "kind": "member", "default_value": m["default_income"],
-                       "value": ov if ov is not None else m["default_income"], "overridden": ov is not None})
+                       "value": ov if ov is not None else m["default_income"], "actual_value": 0.0,
+                       "overridden": ov is not None})
     for c in cats:
         ov = emap.get((month, c["category_id"]))
         if c["kind"] == "fixed":
@@ -2198,16 +2263,23 @@ def compute_month(month: int, members, cats, emap) -> dict:
             val, default = (ov or 0.0), 0.0
         row = {"ref_type": "category", "id": c["category_id"], "name": c["name"], "icon": c["icon"],
                "color": None, "kind": c["kind"], "default_value": default, "value": val, "overridden": ov is not None,
+               "actual_value": actuals.get((month, c["category_id"]), 0.0),
                "member_id": c.get("member_id"), "due_day": c.get("due_day")}
         {"income_extra": income, "fixed": fixed, "variable": variable}[c["kind"]].append(row)
     ti = sum(r["value"] for r in income)
     tf = sum(r["value"] for r in fixed)
     tv = sum(r["value"] for r in variable)
     te = tf + tv
+    taf = sum(r["actual_value"] for r in fixed)
+    tav = sum(r["actual_value"] for r in variable)
+    tae = taf + tav
     status = "" if ti == 0 and te == 0 else ("POSITIVO" if ti - te >= 0 else "NEGATIVO")
     return {"month": month, "sections": {"income": income, "fixed": fixed, "variable": variable},
             "totals": {"income": ti, "fixed": tf, "variable": tv, "expenses": te, "balance": ti - te,
-                       "pct": (te / ti) if ti else None, "status": status}}
+                       "planned_expenses": te, "actual_fixed": taf, "actual_variable": tav,
+                       "actual_expenses": tae, "actual_balance": ti - tae,
+                       "pct": (te / ti) if ti else None, "actual_pct": (tae / ti) if ti else None,
+                       "status": status}}
 
 
 @api_router.get("/month/{year}/{month}")
@@ -2215,31 +2287,41 @@ async def get_month(year: int, month: int, family_id: str = Depends(get_family_i
     if not 1 <= month <= 12:
         raise HTTPException(400, "Mês inválido")
     members, cats, emap = await load(family_id, year)
+    actuals = await load_family_budget_actuals(family_id, year, cats, emap)
     await attach_member_photos(members)
-    return {"year": year, **compute_month(month, members, cats, emap)}
+    return {"year": year, **compute_month(month, members, cats, emap, actuals)}
 
 
 @api_router.get("/year/{year}")
 async def get_year(year: int, family_id: str = Depends(get_family_id), _report_user: dict = Depends(require_report_session)):
     members, cats, emap = await load(family_id, year)
+    actuals = await load_family_budget_actuals(family_id, year, cats, emap)
     months, agg = [], {}
-    ti = te = 0.0
+    ti = te = tae = 0.0
     for m in range(1, 13):
-        r = compute_month(m, members, cats, emap)
+        r = compute_month(m, members, cats, emap, actuals)
         t = r["totals"]
         ti += t["income"]
         te += t["expenses"]
+        tae += t["actual_expenses"]
         months.append({"month": m, "income": t["income"], "expenses": t["expenses"], "fixed": t["fixed"],
-                       "variable": t["variable"], "balance": t["balance"], "status": t["status"]})
+                       "variable": t["variable"], "balance": t["balance"], "status": t["status"],
+                       "planned_expenses": t["planned_expenses"], "actual_expenses": t["actual_expenses"],
+                       "actual_balance": t["actual_balance"]})
         for row in r["sections"]["fixed"] + r["sections"]["variable"]:
             a = agg.setdefault(row["id"], {"id": row["id"], "name": row["name"], "icon": row["icon"],
-                                           "kind": row["kind"], "value": 0.0})
+                                           "kind": row["kind"], "value": 0.0, "actual_value": 0.0})
             a["value"] += row["value"]
-    breakdown = sorted([a for a in agg.values() if a["value"] > 0], key=lambda a: -a["value"])
+            a["actual_value"] += row["actual_value"]
+    breakdown = sorted([a for a in agg.values() if a["value"] > 0 or a["actual_value"] > 0],
+                       key=lambda a: -max(a["value"], a["actual_value"]))
     for a in breakdown:
         a["pct"] = a["value"] / te if te else 0
+        a["actual_pct"] = a["actual_value"] / tae if tae else 0
     return {"year": year, "months": months,
-            "totals": {"income": ti, "expenses": te, "balance": ti - te, "pct": (te / ti) if ti else None},
+            "totals": {"income": ti, "expenses": te, "planned_expenses": te,
+                       "actual_expenses": tae, "balance": ti - te, "actual_balance": ti - tae,
+                       "pct": (te / ti) if ti else None, "actual_pct": (tae / ti) if ti else None},
             "breakdown": breakdown}
 
 
@@ -2350,20 +2432,31 @@ MONTHS_SHORT = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "
 
 async def year_table(family_id: str, year: int):
     members, cats, emap = await load(family_id, year)
-    data = [compute_month(m, members, cats, emap) for m in range(1, 13)]
+    actuals = await load_family_budget_actuals(family_id, year, cats, emap)
+    data = [compute_month(m, members, cats, emap, actuals) for m in range(1, 13)]
     blocks = []
+    actual_blocks = []
     for key, title, total_title in [("income", "RENDA", "TOTAL RENDA"), ("fixed", "DESPESAS FIXAS", "TOTAL FIXAS"),
                                     ("variable", "DESPESAS VARIÁVEIS", "TOTAL VARIÁVEIS")]:
         rows = [(r["name"], [d["sections"][key][i]["value"] for d in data]) for i, r in enumerate(data[0]["sections"][key])]
         totals = [sum(d["sections"][key][i]["value"] for i in range(len(d["sections"][key]))) for d in data]
         blocks.append((title, rows, total_title, totals))
+        if key != "income":
+            actual_rows = [(r["name"], [d["sections"][key][i]["actual_value"] for d in data]) for i, r in enumerate(data[0]["sections"][key])]
+            actual_totals = [sum(d["sections"][key][i]["actual_value"] for i in range(len(d["sections"][key]))) for d in data]
+            actual_blocks.append((f"{title} REALIZADAS", actual_rows, f"{total_title} REALIZADAS", actual_totals))
     summary = [
         ("TOTAL DESPESAS", [d["totals"]["expenses"] for d in data]),
         ("SALDO DO MÊS", [d["totals"]["balance"] for d in data]),
     ]
+    actual_summary = [
+        ("TOTAL DESPESAS REALIZADAS", [d["totals"]["actual_expenses"] for d in data]),
+        ("SALDO APÓS REALIZADO", [d["totals"]["actual_balance"] for d in data]),
+    ]
     status = [d["totals"]["status"] for d in data]
     pct = [d["totals"]["pct"] for d in data]
-    return blocks, summary, status, pct
+    actual_pct = [d["totals"]["actual_pct"] for d in data]
+    return blocks, summary, status, pct, actual_blocks, actual_summary, actual_pct
 
 
 def money(v: float) -> str:
@@ -2379,7 +2472,7 @@ async def export_xlsx(year: int, family_id: str = Depends(get_family_id), _repor
     from fastapi.responses import StreamingResponse
 
     fam = await db.families.find_one({"family_id": family_id}, NOID)
-    blocks, summary, status, pct = await year_table(family_id, year)
+    blocks, summary, status, pct, actual_blocks, actual_summary, actual_pct = await year_table(family_id, year)
     wb = Workbook()
     ws = wb.active
     ws.title = "Lançamentos"
@@ -2404,12 +2497,28 @@ async def export_xlsx(year: int, family_id: str = Depends(get_family_id), _repor
         ws.append([name, *vals, sum(vals)])
         for c in ws[ws.max_row]:
             c.font = bold
+    ws.append([])
+    for title, rows, total_title, totals in actual_blocks:
+        ws.append([title, *MONTHS_SHORT, "Total ano"])
+        for c in ws[ws.max_row]:
+            c.fill, c.font = head_fill, white
+        for name, vals in rows:
+            ws.append([name, *vals, sum(vals)])
+        ws.append([total_title, *totals, sum(totals)])
+        for c in ws[ws.max_row]:
+            c.fill, c.font = total_fill, bold
+        ws.append([])
+    for name, vals in actual_summary:
+        ws.append([name, *vals, sum(vals)])
+        for c in ws[ws.max_row]:
+            c.font = bold
     ws.append(["SITUAÇÃO", *status])
     ws.append(["% da renda gasta", *[p if p is not None else "" for p in pct]])
+    ws.append(["% da renda realizada", *[p if p is not None else "" for p in actual_pct]])
     for row in ws.iter_rows(min_row=3):
         for c in row[1:]:
             if isinstance(c.value, (int, float)):
-                c.number_format = "0%" if row[0].value == "% da renda gasta" else fmt
+                c.number_format = "0%" if row[0].value in {"% da renda gasta", "% da renda realizada"} else fmt
             c.alignment = Alignment(horizontal="right")
     ws.column_dimensions["A"].width = 34
     for col in "BCDEFGHIJKLMN":
@@ -2440,7 +2549,7 @@ async def export_xlsx(year: int, family_id: str = Depends(get_family_id), _repor
 async def export_html(year: int, family_id: str = Depends(get_family_id), _report_user: dict = Depends(require_report_session)):
     from html import escape
     fam = await db.families.find_one({"family_id": family_id}, NOID)
-    blocks, summary, status, pct = await year_table(family_id, year)
+    blocks, summary, status, pct, actual_blocks, actual_summary, actual_pct = await year_table(family_id, year)
 
     def cells(vals, total=True):
         tds = "".join(f"<td>{money(v) if v else '–'}</td>" for v in vals)
@@ -2454,10 +2563,19 @@ async def export_html(year: int, family_id: str = Depends(get_family_id), _repor
         body += f"<tr class='tot'><td>{total_title}</td>{cells(totals)}</tr>"
     for n, v in summary:
         body += f"<tr class='tot'><td>{n}</td>{cells(v)}</tr>"
+    body += "<tr class='sec'><td colspan='14'>DESPESAS REALIZADAS</td></tr>"
+    for title, rows, total_title, totals in actual_blocks:
+        body += f"<tr class='sec'><td colspan='14'>{title}</td></tr>"
+        body += "".join(f"<tr><td>{escape(n)}</td>{cells(v)}</tr>" for n, v in rows)
+        body += f"<tr class='tot'><td>{total_title}</td>{cells(totals)}</tr>"
+    for n, v in actual_summary:
+        body += f"<tr class='tot'><td>{n}</td>{cells(v)}</tr>"
     body += "<tr><td>SITUAÇÃO</td>" + "".join(
         f"<td class='{'pos' if s == 'POSITIVO' else 'neg' if s else ''}'>{s or '–'}</td>" for s in status) + "<td></td></tr>"
     body += "<tr><td>% da renda gasta</td>" + "".join(
         f"<td>{round(p * 100)}%</td>" if p is not None else "<td>–</td>" for p in pct) + "<td></td></tr>"
+    body += "<tr><td>% da renda realizada</td>" + "".join(
+        f"<td>{round(p * 100)}%</td>" if p is not None else "<td>–</td>" for p in actual_pct) + "<td></td></tr>"
     html = f"""<html><head><meta charset='utf-8'><style>
     @page {{ size: A4 landscape; margin: 12mm; }}
     body {{ font-family: Helvetica, Arial, sans-serif; color: #1A1A19; }}

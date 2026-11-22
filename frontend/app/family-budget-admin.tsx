@@ -106,6 +106,7 @@ export default function Lancar() {
 
   const rows = q.data?.sections[section] ?? [];
   const total = rows.reduce((s, r) => s + r.value, 0);
+  const actualTotal = rows.reduce((s, r) => s + (r.actual_value ?? 0), 0);
   const isIncome = section === "income";
   const canManageFamily = user?.family_role === "owner" || user?.family_role === "admin";
   const leaveFamily = () => {
@@ -176,8 +177,9 @@ export default function Lancar() {
           ListHeaderComponent={
             <View style={styles.totalBox} testID="section-total">
               <Text style={styles.help}>{HELP[section]}</Text>
-              <Text style={styles.totalLabel}>Total</Text>
+              <Text style={styles.totalLabel}>Total planejado</Text>
               <Text style={[styles.totalValue, { color: isIncome ? colors.success : colors.error }]} testID="section-total-value">{brl(total)}</Text>
+              {!isIncome ? <Text style={styles.actualTotal} testID="section-actual-total">Realizado: {brl(actualTotal)}</Text> : null}
               {!isIncome ? (
                 <View style={styles.copyBox}>
                   <BigButton testID="copy-previous-button" title={`Copiar de ${MONTHS[(month + 10) % 12]}`} icon="content-copy" variant="secondary" onPress={copyPrevious} loading={copying} />
@@ -208,6 +210,7 @@ export default function Lancar() {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.rowName} numberOfLines={2}>{item.name}</Text>
                   <Text style={styles.rowSub}>{sub}{item.due_day ? ` · vence dia ${item.due_day}` : ""}</Text>
+                  {!isIncome && item.actual_value > 0 ? <Text style={styles.actualRow}>Realizado: {brl(item.actual_value)}</Text> : null}
                 </View>
                 <Text style={[styles.rowValue, { color: item.value ? fg : colors.muted }]}>{brl(item.value)}</Text>
               </Tap>
@@ -271,6 +274,7 @@ const useStyles = makeStyles((c) => ({
   help: { fontFamily: FONT.regular, fontSize: 18, color: c.muted, marginBottom: 8 },
   totalLabel: { fontFamily: FONT.bold, fontSize: 18, color: c.onSurface },
   totalValue: { fontFamily: FONT.xbold, fontSize: 32 },
+  actualTotal: { fontFamily: FONT.bold, fontSize: 17, color: c.brandPrimary },
   copyBox: { marginTop: 12, gap: 8 },
   copyMsg: { fontFamily: FONT.bold, fontSize: 17, color: c.onBrandSecondary, backgroundColor: c.brandSecondary, padding: 12, borderRadius: 12 },
   row: {
@@ -281,6 +285,7 @@ const useStyles = makeStyles((c) => ({
   avatarText: { fontFamily: FONT.xbold, fontSize: 24, color: c.onBrand },
   rowName: { fontFamily: FONT.bold, fontSize: 19, color: c.onSurface },
   rowSub: { fontFamily: FONT.regular, fontSize: 15, color: c.muted },
+  actualRow: { fontFamily: FONT.bold, fontSize: 15, color: c.brandPrimary },
   rowValue: { fontFamily: FONT.xbold, fontSize: 19 },
   cashCard: { padding: 16, borderRadius: 20, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border, gap: 9 },
   cashTitle: { fontFamily: FONT.xbold, fontSize: 20, color: c.onSurface },

@@ -125,6 +125,9 @@ export default function Ano() {
             <Kpi testID="year-income" label="Entrou" value={d.totals.income} color={colors.success} icon="arrow-up-bold" />
             <Kpi testID="year-expenses" label="Saiu" value={d.totals.expenses} color={colors.error} icon="arrow-down-bold" />
           </View>
+          <Text style={styles.actualNote} testID="year-actual-expenses">
+            Despesas realizadas: {brl(d.totals.actual_expenses ?? d.totals.expenses)} · saldo após realizado: {brl(d.totals.actual_balance ?? d.totals.balance)}
+          </Text>
           <View style={[styles.balance, { backgroundColor: d.totals.balance >= 0 ? colors.successSoft : colors.errorSoft }]} testID="year-balance">
             <Icon name={d.totals.balance >= 0 ? "thumb-up" : "alert-circle"} size={36} color={d.totals.balance >= 0 ? colors.success : colors.error} />
             <View style={{ flex: 1 }}>
@@ -172,6 +175,7 @@ export default function Ano() {
                   <Text style={styles.mName}>{MONTHS[m.month - 1]}</Text>
                   {has ? <Icon name={pos ? "arrow-up-bold-circle" : "arrow-down-bold-circle"} size={24} color={pos ? colors.success : colors.error} /> : null}
                   <Text style={[styles.mValue, { color: !has ? colors.muted : pos ? colors.success : colors.error }]}>{has ? brl(m.balance) : "—"}</Text>
+                  {m.actual_expenses > 0 ? <Text style={styles.mActualValue}>Realizado {brl(m.actual_expenses)}</Text> : null}
                 </Tap>
               );
             })}
@@ -190,19 +194,22 @@ export default function Ano() {
             {d.breakdown.length === 0 ? (
               <Text style={styles.legendText}>Nenhum gasto anotado neste ano.</Text>
             ) : (
-              d.breakdown.map((b) => (
-                <View key={b.id} style={{ gap: 6 }}>
-                  <View style={styles.bTop}>
-                    <Icon name={b.icon as any} size={24} color={colors.onSurface} />
-                    <Text style={styles.bName} numberOfLines={1}>{b.name}</Text>
-                    <Text style={styles.bPct}>{Math.round(b.pct * 100)}%</Text>
+              d.breakdown.map((b) => {
+                const pct = b.actual_value > 0 && (d.totals.actual_expenses ?? 0) > 0 ? (b.actual_pct ?? 0) : b.pct;
+                return (
+                  <View key={b.id} style={{ gap: 6 }}>
+                    <View style={styles.bTop}>
+                      <Icon name={b.icon as any} size={24} color={colors.onSurface} />
+                      <Text style={styles.bName} numberOfLines={1}>{b.name}</Text>
+                      <Text style={styles.bPct}>{Math.round(pct * 100)}%</Text>
+                    </View>
+                    <View style={styles.track}>
+                      <View style={[styles.fill, { width: `${pct * 100}%` }]} />
+                    </View>
+                    <Text style={styles.bValue}>Planejado {brl(b.value)} · Realizado {brl(b.actual_value ?? 0)}</Text>
                   </View>
-                  <View style={styles.track}>
-                    <View style={[styles.fill, { width: `${b.pct * 100}%` }]} />
-                  </View>
-                  <Text style={styles.bValue}>{brl(b.value)}</Text>
-                </View>
-              ))
+                );
+              })
             )}
           </View>
         </ScrollView>
@@ -236,6 +243,7 @@ const useStyles = makeStyles((c) => ({
   kpi: { flex: 1, borderRadius: 20, padding: 16, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border, gap: 2 },
   kpiLabel: { fontFamily: FONT.bold, fontSize: 18, color: c.onSurface },
   kpiValue: { fontFamily: FONT.xbold, fontSize: 22 },
+  actualNote: { fontFamily: FONT.bold, fontSize: 16, color: c.brandPrimary, paddingHorizontal: 4 },
   balance: { borderRadius: 20, padding: 16, flexDirection: "row", alignItems: "center", gap: 12 },
   balLabel: { fontFamily: FONT.bold, fontSize: 18, color: c.onSurface },
   balValue: { fontFamily: FONT.xbold, fontSize: 30 },
@@ -254,6 +262,7 @@ const useStyles = makeStyles((c) => ({
   mRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 52, borderBottomWidth: 1, borderBottomColor: c.divider },
   mName: { flex: 1, fontFamily: FONT.bold, fontSize: 19, color: c.onSurface },
   mValue: { fontFamily: FONT.xbold, fontSize: 19 },
+  mActualValue: { fontFamily: FONT.bold, fontSize: 13, color: c.brandPrimary },
   bTop: { flexDirection: "row", alignItems: "center", gap: 10 },
   bName: { flex: 1, fontFamily: FONT.bold, fontSize: 18, color: c.onSurface },
   bPct: { fontFamily: FONT.xbold, fontSize: 18, color: c.onSurface },

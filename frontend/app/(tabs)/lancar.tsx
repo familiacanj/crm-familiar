@@ -59,6 +59,9 @@ export default function Accounts() {
   const invalidate = async () => Promise.all([
     queryClient.invalidateQueries({ queryKey: ["personal-summary", user?.user_id] }),
     queryClient.invalidateQueries({ queryKey: ["family-financial-summary"] }),
+    queryClient.invalidateQueries({ queryKey: ["month"] }),
+    queryClient.invalidateQueries({ queryKey: ["year"] }),
+    queryClient.invalidateQueries({ queryKey: ["bills"] }),
   ]);
 
   const chooseKind = (next: FormKind) => {

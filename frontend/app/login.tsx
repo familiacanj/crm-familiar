@@ -212,7 +212,7 @@ export default function Login() {
             <>
               <BigButton
                 testID="install-guide-button"
-                title="Como instalar o CRM Familiar"
+                title={installPlatform === "ios" ? "Instalar no iPhone ou iPad" : "Como instalar o CRM Familiar"}
                 icon="download"
                 variant="secondary"
                 onPress={() => setInstallGuideOpen((open) => !open)}
@@ -220,7 +220,7 @@ export default function Login() {
               {installGuideOpen ? (
                 <Text style={styles.installHint} testID="install-menu-hint">
                   {installPlatform === "ios"
-                    ? "No Safari, toque em Compartilhar e escolha ‘Adicionar à Tela de Início’. Se necessário, abra este link no Safari."
+                    ? "No iPhone ou iPad, abra o CRM no Safari, toque em Compartilhar e escolha ‘Adicionar à Tela de Início’. Se aparecer, ative ‘Abrir como App da Web’ e toque em Adicionar."
                     : installPlatform === "android"
                       ? "Abra o menu ⋮ do navegador e escolha ‘Instalar aplicativo’ ou ‘Adicionar à tela inicial’. Os nomes podem variar conforme o navegador."
                       : "No menu do navegador, procure ‘Instalar aplicativo’ ou uma opção para adicionar à tela inicial."}

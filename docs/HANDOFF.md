@@ -495,3 +495,10 @@
 - Após registrar uma entrada/saída em Contas, as consultas de mês, ano, contas a vencer, resumo pessoal e resumo familiar são invalidadas para refletir imediatamente a mudança. Nenhuma migração ou reclassificação de dados foi necessária; RLS, privacidade e RPCs existentes foram preservadas.
 - Testes locais antes da publicação: `python -m pytest backend/tests/test_family_budget_actuals.py backend/tests/test_personal_finances.py backend/tests/test_personal_expense_allocation.py -q -n 0 --tb=short` — 32 passaram; `python -m py_compile backend/server.py backend/supabase_db.py` — passou; `corepack yarn test:personal-finances` — passou; `corepack yarn tsc --noEmit` — passou; ESLint direto nos arquivos alterados — passou; `corepack yarn build` — passou e exportou o PWA; `git diff --check` — passou. Permanecem apenas avisos de depreciação FastAPI/Starlette já existentes.
 - Nenhum APK/AAB foi gerado. Publicação web, commit, hash, push e homologação ficam registrados após a conclusão do deploy desta correção.
+
+## 2026-12-01 — Guia de instalação no iPhone e iPad
+
+- A revisão de produção do frontend já incluía o fluxo PWA e uma orientação genérica para iOS. A tela de login foi refinada para identificar o botão como **Instalar no iPhone ou iPad** e explicar o caminho pelo Safari: **Compartilhar → Adicionar à Tela de Início**; quando disponível, ativar **Abrir como App da Web**.
+- A alteração está isolada em `frontend/app/login.tsx`, sobre o commit de produção `b2b3c84`, na branch `codex/crm-ios-install`. Não muda o fluxo de instalação Android nem cria um aplicativo nativo iOS.
+- Verificações locais: `corepack yarn build` — exportação web concluída; `corepack yarn tsc --noEmit` — passou; `git diff --check` — passou. Pacotes e lockfile mantidos.
+- Aguardando a publicação do frontend; registrar deployment e conferência da tela de login após o deploy.

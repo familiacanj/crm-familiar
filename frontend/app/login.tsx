@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { Link } from "expo-router";
+import { Link, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Platform, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -29,6 +29,7 @@ declare global {
 
 export default function Login() {
   const styles = useStyles();
+  const router = useRouter();
   const homologationAuth = isHomologationAuthEnabled();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -232,8 +233,7 @@ export default function Login() {
             testID="help-center-button"
             title="Conheça o Aplicativo"
             variant="secondary"
-            onPress={() => undefined}
-            disabled
+            onPress={() => router.push("/guia")}
           />
         </View>
         <View style={styles.legalLinks} testID="login-legal-links">

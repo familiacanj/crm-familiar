@@ -63,6 +63,7 @@ function Gate() {
       <Stack.Screen name="index" />
       <Stack.Screen name="politica-de-privacidade" />
       <Stack.Screen name="termos-de-uso" />
+      <Stack.Screen name="guia" />
       <Stack.Protected guard={!user}>
         <Stack.Screen name="login" />
       </Stack.Protected>

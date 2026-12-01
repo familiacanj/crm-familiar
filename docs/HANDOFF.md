@@ -504,3 +504,10 @@
 - Publicado em produção no domínio `https://crm-familiar-web.vercel.app/`. A implantação Vercel `58DZTXXxPNhTWpdkNZDuJd8ZQWPB` ficou `READY` e foi criada a partir do commit de código `0557ba0ee523b3e4000e2d42be96a33fce872cee` (`fix(pwa): clarify iPhone and iPad installation`), branch `codex/crm-ios-install`.
 - Homologação web após a publicação: `GET /login` no domínio oficial respondeu HTTP 200 com título `CRM Familiar`; o bundle de rota servido respondeu HTTP 200 e contém `Instalar no iPhone ou iPad` e `Abrir como App da Web`. A etapa foi conferida no bundle de produção; não houve teste em aparelho iPhone/iPad físico.
 - Verificações locais anteriores à publicação: `corepack yarn build`, `corepack yarn tsc --noEmit` e `git diff --check` passaram. A prévia da branch abriu a tela de recuperação do app; a promoção de produção foi feita pelo deploy `READY` com o ambiente Production da Vercel.
+
+## 2026-12-01 — Guia público do aplicativo
+
+- O botão **Conheça o Aplicativo** na tela de entrada agora abre a nova rota pública `/guia`, disponível antes do login. O guia não consulta dados familiares ou financeiros.
+- A página apresenta seis passos para entrar, criar/acessar a família, entender Início, registrar entradas e despesas, usar Família e acompanhar o ano. As telas são ilustrações estáticas no estilo visual do CRM, com nomes e valores fictícios.
+- O botão final retorna à tela de login. Verificação manual local: login → guia → voltar para entrar concluiu as navegações esperadas. A exportação web e o `tsc --noEmit` passaram; `git diff --check` passou.
+- Implementação permanece somente local na branch `codex/crm-ios-install`; ainda não houve commit, push ou publicação. A prévia local usa configuração de loopback apenas para iniciar o app, sem acesso ao Supabase ou ao backend real.

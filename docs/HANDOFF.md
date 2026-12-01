@@ -513,3 +513,12 @@
 - Publicação: commit `3f9e5799cbf7f1b55589911bc23c97b79d0201e3` (`feat(pwa): add public getting started guide`) enviado à branch `codex/crm-ios-install`. A implantação Vercel de produção `3Kp8EJZyb6Vr8UrHGkkbp5DYEqeG` ficou `READY` e recebeu o domínio `crm-familiar-web.vercel.app`.
 - Homologação: a rota `/guia` foi aberta no domínio da implantação sem sessão salva; os seis passos foram renderizados e o botão final retornou a `/login`. No domínio oficial, `/guia` respondeu HTTP 200; os bundles de entrada e da rota responderam HTTP 200 e o bundle contém o passo `Entre no aplicativo`.
 - Verificações locais: `corepack yarn build`, `corepack yarn tsc --noEmit` e `git diff --check` passaram. A página permanece pública e usa apenas ilustrações e dados fictícios; o guia não consulta dados financeiros ou familiares.
+## 2026-12-01 — Correção do salvamento mensal do planejamento familiar
+
+- Sintoma reportado na edição da categoria Água para dezembro de 2026: **Salvar só em Dezembro** mostrava `Failed to fetch`, enquanto **Salvar para todo mês** funcionava.
+- Causa no backend: o caminho mensal fazia upsert em `entries` incluindo `updated_at`, coluna ausente do schema em `202610270001_crm_schema.sql`. O caminho de todos os meses atualiza a categoria diretamente e não envia esse campo. O upsert também não declarava explicitamente a chave composta `(family_id, year, month, ref_id)`.
+- Correção: retirar `updated_at` do upsert mensal e declarar essa chave como conflito explícito no adaptador Supabase. O valor permanece sendo somente a previsão daquela categoria naquele mês; não altera lançamentos realizados.
+- Regressão coberta em `backend/tests/test_budget_monthly_override.py`: payload de dezembro, colunas válidas do schema e `on_conflict` composto.
+- Verificações no worktree de desenvolvimento: `python -m pytest tests/test_budget_monthly_override.py tests/test_personal_finances.py tests/test_family_budget_actuals.py -q -n 0 --tb=short` — 26 passaram, com 5 avisos preexistentes de depreciação; `python -m py_compile backend/server.py backend/supabase_db.py` e `git diff --check` passaram.
+- Correção aplicada sobre o commit exato que estava em produção (`8a071237e15cc35ee3823e655be4bbeb76549152`) em branch isolada `codex/family-budget-monthly-save-prod`, raiz Vercel `backend`. Nenhum outro recurso foi incluído; publicação ainda não executada.
+- Nenhum dado financeiro, tabela, migração, Supabase, Edge Function ou celular foi alterado/acessado. A captura foi revisada sem salvar dados reais.

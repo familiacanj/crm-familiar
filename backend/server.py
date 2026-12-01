@@ -2170,8 +2170,7 @@ async def set_entry(body: EntryIn, user: dict = Depends(get_user)):
     if body.value is None:
         await db.entries.delete_one(key)
     else:
-        await db.entries.update_one(key, {"$set": {"value": max(body.value, 0), "ref_type": body.ref_type,
-                                                   "updated_at": now()}}, upsert=True)
+        await db.entries.update_one(key, {"$set": {"value": max(body.value, 0), "ref_type": body.ref_type}}, upsert=True)
     return {"ok": True}
 
 

@@ -495,3 +495,13 @@
 - Após registrar uma entrada/saída em Contas, as consultas de mês, ano, contas a vencer, resumo pessoal e resumo familiar são invalidadas para refletir imediatamente a mudança. Nenhuma migração ou reclassificação de dados foi necessária; RLS, privacidade e RPCs existentes foram preservadas.
 - Testes locais antes da publicação: `python -m pytest backend/tests/test_family_budget_actuals.py backend/tests/test_personal_finances.py backend/tests/test_personal_expense_allocation.py -q -n 0 --tb=short` — 32 passaram; `python -m py_compile backend/server.py backend/supabase_db.py` — passou; `corepack yarn test:personal-finances` — passou; `corepack yarn tsc --noEmit` — passou; ESLint direto nos arquivos alterados — passou; `corepack yarn build` — passou e exportou o PWA; `git diff --check` — passou. Permanecem apenas avisos de depreciação FastAPI/Starlette já existentes.
 - Nenhum APK/AAB foi gerado. Publicação web, commit, hash, push e homologação ficam registrados após a conclusão do deploy desta correção.
+
+## 2026-12-01 — Correção do salvamento mensal do planejamento familiar
+
+- Sintoma reportado na edição da categoria Água para dezembro de 2026: **Salvar só em Dezembro** mostrava `Failed to fetch`, enquanto **Salvar para todo mês** funcionava.
+- Causa no backend: o caminho mensal fazia upsert em `entries` incluindo `updated_at`, coluna ausente do schema em `202610270001_crm_schema.sql`. O caminho de todos os meses atualiza a categoria diretamente e não envia esse campo. O upsert também não declarava explicitamente a chave composta `(family_id, year, month, ref_id)`.
+- Correção: retirar `updated_at` do upsert mensal e declarar essa chave como conflito explícito no adaptador Supabase. O valor permanece sendo somente a previsão daquela categoria naquele mês; não altera lançamentos realizados.
+- Regressão coberta em `backend/tests/test_budget_monthly_override.py`: payload de dezembro, colunas válidas do schema e `on_conflict` composto.
+- Verificações no worktree de desenvolvimento: `python -m pytest tests/test_budget_monthly_override.py tests/test_personal_finances.py tests/test_family_budget_actuals.py -q -n 0 --tb=short` — 26 passaram, com 5 avisos preexistentes de depreciação; `python -m py_compile backend/server.py backend/supabase_db.py` e `git diff --check` passaram.
+- Correção aplicada sobre o commit exato que estava em produção (`8a071237e15cc35ee3823e655be4bbeb76549152`) em branch isolada `codex/family-budget-monthly-save-prod`, raiz Vercel `backend`. Nenhum outro recurso foi incluído; publicação ainda não executada.
+- Nenhum dado financeiro, tabela, migração, Supabase, Edge Function ou celular foi alterado/acessado. A captura foi revisada sem salvar dados reais.

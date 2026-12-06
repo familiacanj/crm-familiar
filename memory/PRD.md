@@ -317,3 +317,5 @@ Manter este PRD atualizado quando uma decisão de produto for aprovada ou altera
 - Essas regras ainda não estão integralmente implementadas nem homologadas. Proteções locais parciais e testes de homologação isolada constam em `docs/HANDOFF.md`; não publicar isoladamente.
 
 Atualizacao tecnica local: a protecao de periodos foi ampliada para seis tabelas financeiras no banco local de teste. O fechamento integral, preservacao de recorrencias e validacao dos fluxos permanecem pendentes; nao representa publicacao nem homologacao completa.
+
+Validacao local adicional: operacoes financeiras validas no mes aberto e isolamento de receitas pessoais entre identidades ficticias foram testados. Nao representam conclusao de todas as permissoes nem do fechamento integral.

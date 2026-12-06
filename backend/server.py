@@ -1611,9 +1611,18 @@ async def personal_summary(year: int, month: int, user: dict = Depends(get_user)
     return await personal_summary_data(family_id, user_id, year, month)
 
 
+async def validate_expense_category(family_id: str, category_id: Optional[str]) -> None:
+    if category_id is None:
+        return
+    category = await db.categories.find_one({"family_id": family_id, "category_id": category_id}, {"kind": 1})
+    if not category or category.get("kind") not in {"fixed", "variable"}:
+        raise HTTPException(400, "Selecione uma categoria de despesa desta família.")
+
+
 @api_router.post("/personal/expenses")
 async def add_personal_expense(body: PersonalExpenseIn, user: dict = Depends(get_user)):
     family_id, user_id = await require_personal_scope(user)
+    await validate_expense_category(family_id, body.category_id)
     rows = await db.rpc("record_personal_expense_transaction_v2", {
         "p_family_id": family_id,
         "p_owner_user_id": user_id,
@@ -1986,6 +1995,7 @@ async def add_family_financial_movement(
 @api_router.post("/family/cash-expenses")
 async def add_family_cash_expense(body: FamilyCashExpenseIn, user: dict = Depends(get_user)):
     family_id, user_id, _ = await require_family_manager_scope(user)
+    await validate_expense_category(family_id, body.category_id)
     bill_date = body.occurred_on
     if body.category_id and await db.bill_payments.find_one({
         "family_id": family_id, "category_id": body.category_id,

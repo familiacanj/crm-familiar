@@ -32,7 +32,7 @@ const GUIDE_STEPS: {
   {
     number: "03",
     title: "Comece pelo Início",
-    body: "Escolha o mês e alterne entre Finanças da Família e Meu orçamento. Essa tela mostra um resumo do dinheiro e das despesas daquele período.",
+    body: "Escolha o mês e alterne entre Finanças da Família e Minhas Finanças. Essa tela mostra um resumo do dinheiro e das despesas daquele período.",
     tip: "Use as setas do calendário para mudar o mês.",
     preview: "home",
   },
@@ -225,7 +225,7 @@ function PreviewContent({ kind }: { kind: PreviewKind }) {
         <View style={styles.previewMonth}><Icon name="calendar-month" size={15} color={colors.onBrandSecondary} /><Text style={styles.previewMonthText}>NOVEMBRO 2026</Text></View>
         <View style={styles.previewSwitch}>
           <Text style={styles.previewSwitchOn}>Finanças da Família</Text>
-          <Text style={styles.previewSwitchOff}>Meu orçamento</Text>
+          <Text style={styles.previewSwitchOff}>Minhas Finanças</Text>
         </View>
         <View style={styles.previewMetrics}>
           <Metric label="Entrou" value="R$ 4.200" />

@@ -55,6 +55,7 @@ export default function Accounts() {
   const transferKey = useRef<string | null>(null);
   const transferFingerprint = useRef<string | null>(null);
   const categories = useQuery({ queryKey: ["categories"], queryFn: () => api<Category[]>("/categories"), enabled: !transferMode && kind === "expense" });
+  const expenseCategories = categories.data?.filter((category) => category.kind === "fixed" || category.kind === "variable") ?? [];
 
   const invalidate = async () => Promise.all([
     queryClient.invalidateQueries({ queryKey: ["personal-summary", user?.user_id] }),
@@ -176,11 +177,11 @@ export default function Accounts() {
     <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
       <Text style={styles.title}>Contas</Text>
       <View style={styles.kindRow} accessibilityRole="radiogroup" accessibilityLabel="Tipo de lançamento">
-        <Tap testID="accounts-kind-income" onPress={() => chooseKind("income")} style={[styles.kindChip, kind === "income" && styles.kindSelected]}>
-          <Text style={[styles.kindText, kind === "income" && styles.kindTextSelected]}>Entrada</Text>
+        <Tap testID="accounts-kind-income" onPress={() => chooseKind("income")} style={[styles.kindChip, !transferMode && kind === "income" && styles.kindSelected]}>
+          <Text style={[styles.kindText, !transferMode && kind === "income" && styles.kindTextSelected]}>Entrada</Text>
         </Tap>
-        <Tap testID="accounts-kind-expense" onPress={() => chooseKind("expense")} style={[styles.kindChip, kind === "expense" && styles.kindSelected]}>
-          <Text style={[styles.kindText, kind === "expense" && styles.kindTextSelected]}>Saída</Text>
+        <Tap testID="accounts-kind-expense" onPress={() => chooseKind("expense")} style={[styles.kindChip, !transferMode && kind === "expense" && styles.kindSelected]}>
+          <Text style={[styles.kindText, !transferMode && kind === "expense" && styles.kindTextSelected]}>Saída</Text>
         </Tap>
       </View>
       <Tap testID="accounts-transfer-to-family" onPress={chooseTransfer} style={[styles.transferAction, transferMode && styles.transferActionSelected]}>
@@ -202,8 +203,8 @@ export default function Accounts() {
         </> : <>
           <Text style={styles.label}>Onde você gastou?</Text>
           <TextInput testID="account-place" accessibilityLabel="Onde você gastou?" maxLength={180} value={place} onChangeText={(text) => { setPlace(text); setCategoryId(null); }} style={styles.input} placeholder="Ex.: mercado, shopping, farmácia" placeholderTextColor={colors.muted} />
-          {categories.data?.length ? <View style={styles.categoryRow} testID="expense-category-shortcuts">
-            {categories.data.map((category) => <Tap key={category.category_id} testID={`expense-category-${category.category_id}`} onPress={() => { setPlace(category.name); setCategoryId(category.category_id); }} style={[styles.categoryChip, categoryId === category.category_id && styles.categorySelected]}>
+          {expenseCategories.length ? <View style={styles.categoryRow} testID="expense-category-shortcuts">
+            {expenseCategories.map((category) => <Tap key={category.category_id} testID={`expense-category-${category.category_id}`} onPress={() => { setPlace(category.name); setCategoryId(category.category_id); }} style={[styles.categoryChip, categoryId === category.category_id && styles.categorySelected]}>
               <Text style={[styles.categoryText, categoryId === category.category_id && styles.categoryTextSelected]}>{category.name}</Text>
             </Tap>)}
           </View> : null}

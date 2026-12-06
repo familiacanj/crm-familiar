@@ -88,3 +88,5 @@ As seis decisões foram aprovadas: pendências separadas e saldo projetado; prev
 ## Estado da implementação em 06/12/2026
 
 A regra aprovada continua sendo a referência. O bloqueio de saída inversa e de pagamento de reembolso possui proteção parcial local na API e gatilhos testados em Supabase de homologação. Não há ainda fluxo de contribuição pendente implementado, fechamento completo, preservação de recorrências ou matriz de permissões concluída. As migrações parciais não devem ser publicadas isoladamente.
+
+Implementacao parcial local: gatilhos de fechamento protegem registros financeiros datados e entradas pessoais em seis tabelas, com testes isolados. Ainda nao equivalem a fechamento transacional completo nem preservacao de recorrencias; verificar conflitos com manutencao historica e exclusao de conta antes de homologar.

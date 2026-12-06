@@ -315,3 +315,5 @@ Manter este PRD atualizado quando uma decisão de produto for aprovada ou altera
 - Não criar novas transferências do caixa para finanças pessoais ou pagamentos de reembolso. Registros históricos existentes permanecem consultáveis e compõem os cálculos históricos.
 - Meses encerrados ficam protegidos contra alterações, inclusive planejamento; valores recorrentes devem preservar o histórico. Correções administrativas, despesas mistas, auditoria, notificações e permissões seguem `docs/PROPOSTA_FINANCEIRA_CONTROLADA.md`.
 - Essas regras ainda não estão integralmente implementadas nem homologadas. Proteções locais parciais e testes de homologação isolada constam em `docs/HANDOFF.md`; não publicar isoladamente.
+
+Atualizacao tecnica local: a protecao de periodos foi ampliada para seis tabelas financeiras no banco local de teste. O fechamento integral, preservacao de recorrencias e validacao dos fluxos permanecem pendentes; nao representa publicacao nem homologacao completa.

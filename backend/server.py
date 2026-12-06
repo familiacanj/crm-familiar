@@ -2021,6 +2021,8 @@ async def add_personal_family_transfer(
     body: FamilyTransferIn, user: dict = Depends(get_user)
 ):
     family_id, user_id, _ = await require_family_membership_scope(user)
+    if body.direction != "personal_to_family":
+        raise HTTPException(403, "Transferências do caixa familiar para finanças pessoais não são permitidas.")
     rows = await db.rpc("record_personal_family_transfer", {
         "p_family_id": family_id,
         "p_owner_user_id": user_id,
@@ -2129,32 +2131,16 @@ async def list_family_reimbursements(user: dict = Depends(get_user)):
 async def pay_family_reimbursement(
     reimbursement_id: str, body: ReimbursementPaymentIn, user: dict = Depends(get_user)
 ):
-    family_id, user_id, _ = await require_family_manager_scope(user)
-    rows = await db.rpc("pay_family_reimbursement", {
-        "p_family_id": family_id,
-        "p_reimbursement_id": reimbursement_id,
-        "p_paid_by_user_id": user_id,
-        "p_idempotency_key": body.idempotency_key,
-    })
-    if not rows:
-        raise HTTPException(503, "Não foi possível pagar o reembolso.")
-    return rows[0]
+    await require_family_manager_scope(user)
+    raise HTTPException(403, "Reembolsos pelo caixa familiar não são permitidos.")
 
 
 @api_router.post("/family/reimbursements/paid")
 async def record_family_reimbursement_paid(
     body: FamilyReimbursementPaidIn, user: dict = Depends(get_user)
 ):
-    family_id, user_id, _ = await require_family_manager_scope(user)
-    rows = await db.rpc("record_family_reimbursement_paid", {
-        "p_family_id": family_id,
-        "p_paid_by_user_id": user_id,
-        "p_expense_movement_id": body.expense_movement_id,
-        "p_idempotency_key": body.idempotency_key,
-    })
-    if not rows:
-        raise HTTPException(503, "Não foi possível registrar o reembolso pago.")
-    return rows[0]
+    await require_family_manager_scope(user)
+    raise HTTPException(403, "Reembolsos pelo caixa familiar não são permitidos.")
 
 
 @api_router.put("/entries")

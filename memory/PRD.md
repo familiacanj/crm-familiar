@@ -308,3 +308,10 @@ Critérios que dependem de recursos ainda planejados não são considerados apro
 - **2.9 — 17/11/2026:** Correção 02 implementada em worktree isolada sobre a Correção 01 publicada. Renda de planejamento deixou de afetar o saldo recebido; transferência pessoal→caixa tem débito/crédito vinculados e idempotentes; saldo inicial familiar carrega movimentos e contas pagas anteriores sem criar receita; saldo anual considera transferências e reembolsos efetivos; histórico familiar não expõe a descrição privada de uma compra mista. Migração aditiva aplicada somente no staging. Testes backend, contrato de Contas/perfil/convites, RLS com contexto autenticado, TypeScript, ESLint e build PWA passaram. Produção permanece sem alteração; publicação aguarda backup atual e restauração verificável.
 
 Manter este PRD atualizado quando uma decisão de produto for aprovada ou alterada. Atualizar `docs/HANDOFF.md` sempre que uma funcionalidade for implementada, corrigida ou homologada, registrando evidência e distinguindo local, GitHub, Vercel, Supabase e validação real. Não marcar uma etapa como concluída apenas por build, teste automatizado ou deployment Ready.
+
+## Regras financeiras aprovadas em 06/12/2026 — implementação em andamento
+
+- Transferências pessoais ao caixa ficam pendentes até confirmação por proprietário ou administrador autorizado; pendências não integram saldos efetivos e sua confirmação atualiza ambos os lados atomicamente. Entregas diretas são registradas por gestor, identificando o contribuinte.
+- Não criar novas transferências do caixa para finanças pessoais ou pagamentos de reembolso. Registros históricos existentes permanecem consultáveis e compõem os cálculos históricos.
+- Meses encerrados ficam protegidos contra alterações, inclusive planejamento; valores recorrentes devem preservar o histórico. Correções administrativas, despesas mistas, auditoria, notificações e permissões seguem `docs/PROPOSTA_FINANCEIRA_CONTROLADA.md`.
+- Essas regras ainda não estão integralmente implementadas nem homologadas. Proteções locais parciais e testes de homologação isolada constam em `docs/HANDOFF.md`; não publicar isoladamente.

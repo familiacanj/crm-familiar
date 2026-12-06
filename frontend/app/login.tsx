@@ -81,11 +81,12 @@ export default function Login() {
   }, []);
 
   const isWide = width >= 720;
-  const logoWidth = Math.min(width - 40, 300);
+  const compactWide = isWide && height < 720;
+  const logoWidth = Math.min(width - 40, compactWide ? 180 : 300);
   const logoHeight = logoWidth * (138 / 300);
   const photoAspect = isWide ? 1536 / 1024 : 1122 / 1402;
   const maxPhotoHeight = isWide
-    ? Math.min(360, Math.max(280, height - 380))
+    ? (compactWide ? Math.max(90, Math.min(150, height - 450)) : Math.min(360, Math.max(280, height - 380)))
     : Math.min(375, Math.max(220, height - 470));
   const photoWidth = Math.min(
     width - (isWide ? 96 : 40),
@@ -143,11 +144,11 @@ export default function Login() {
       style={styles.root}
       contentContainerStyle={[
         styles.scrollContent,
-        { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 },
+        { paddingTop: insets.top + (compactWide ? 8 : 24), paddingBottom: insets.bottom + (compactWide ? 8 : 24) },
       ]}
       showsVerticalScrollIndicator={false}
     >
-      <View style={[styles.content, { maxWidth: isWide ? 860 : 520 }]} testID="login-screen">
+      <View style={[styles.content, { maxWidth: isWide ? 860 : 520 }, compactWide && { gap: 8 }]} testID="login-screen">
         <View style={styles.brand}>
           <Image
             source={CRM_LOGO}

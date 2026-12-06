@@ -1,8 +1,21 @@
 -- PostgreSQL truncates long generated constraint names. Rename the staging
 -- constraint to the explicit stable name used by the RPC and future diffs.
-alter table public.personal_family_transfers
-  rename constraint personal_family_transfers_family_id_owner_user_id_idempoten_key
-  to personal_family_transfers_idempotency_key_unique;
+do $$
+begin
+  if exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.personal_family_transfers'::regclass
+      and conname = 'personal_family_transfers_family_id_owner_user_id_idempoten_key'
+  ) and not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.personal_family_transfers'::regclass
+      and conname = 'personal_family_transfers_idempotency_key_unique'
+  ) then
+    alter table public.personal_family_transfers
+      rename constraint personal_family_transfers_family_id_owner_user_id_idempoten_key
+      to personal_family_transfers_idempotency_key_unique;
+  end if;
+end $$;
 
 create or replace function public.record_personal_family_transfer(
   p_family_id text,

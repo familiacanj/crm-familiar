@@ -591,3 +591,15 @@
 - `supabase/tests/legacy_outflow_guard.sql` executado no staging passou após a correção, verifica a mensagem específica dos três bloqueios e termina em rollback. Isso não testa UPDATE, RPCs, concorrência, leitura histórica nem todos os efeitos colaterais.
 - Regressão local sem acessos remotos: 91 testes passaram, cinco avisos de depreciação. Três módulos antigos (`test_bills_feature`, `test_budget_api`, `test_new_features`) foram excluídos porque apontam para um backend externo e fazem escritas; a regressão completa continua pendente em API isolada.
 - Fechamento completo, proteção de recorrências, exclusões em cascata, permissões completas e contribuições pendentes seguem por implementar. Nenhuma publicação, push, migração em produção ou alteração de dados reais.
+
+## Docker local - 06/12/2026
+
+Docker autorizado e engine 29.10.1 confirmado. Preparada pasta isolada C:\crm-local-homologation com copias das migracoes. Durante download o disco C: ficou sem espaco e o Docker parou; processo interrompido, nenhum dado removido. Falta recuperar espaco e validar migracoes. Mudanca local nao validada na migracao 20261115135829 permanece sem commit. 91 testes locais passaram; tres suites externas nao foram executadas. Nenhuma mudanca em producao ou homologacao na nuvem.
+
+## 2026-12-06 - Supabase local no Docker em E:
+
+- Docker Engine 29.10.1 ativo; CustomWslDistroDir aponta para E:\DOCUMENTOS\DOCKER\DockerDesktopWSL, com docker_data.vhdx no mesmo caminho. Durante downloads C: manteve cerca de 6,96 GiB livres e E: cerca de 74 GiB. Inventario de imagens nao comprova integridade completa de cada imagem.
+- Banco local isolado em C:\crm-local-homologation iniciou e aplicou 26 migracoes. A copia local da migracao 202611140001 foi substituida pela variante staging de superadministrador para evitar identidade real; esta base nao reproduz integralmente o bootstrap de producao. Nenhuma migracao na nuvem.
+- Ajuste local da migracao 20261115135829 testado em instalacao limpa com restricao ja nomeada e em transacao revertida com nome antigo; ambos passaram. Teste SQL dos tres bloqueios de saidas antigas passou com rollback; SELECT e negacao de INSERT direto nas duas tabelas confirmados. Banco local sem familias reais; 91 testes locais passaram, cinco avisos. Tres suites remotas continuam excluidas.
+- Studio local reinicia com exec format error no docker-entrypoint.sh; banco e servicos principais ativos, mas inicializacao completa e homologacao visual nao confirmadas. Nao houve exclusao de imagens ou volumes. Fechamento completo, recorrencias, contribuicao pendente e demais funcionalidades seguem pendentes.
+- A CLI encerrou a primeira tentativa por falha do Studio. Segunda tentativa com `supabase start --exclude studio` terminou com banco, Auth e API locais ativos; o Studio permanece indisponivel. O volume supabase_db_crm-local-homologation esta em /var/lib/docker/volumes, dentro do disco virtual Docker no E:. Vector reiniciava na verificacao; servicos financeiros devem ser exercitados antes de declarar o ambiente plenamente homologado. C: 6,95 GiB e E: 74,23 GiB livres ao final.

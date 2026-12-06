@@ -51,6 +51,14 @@ def local_today() -> date:
     return datetime.now(timezone(timedelta(hours=-3))).date()
 
 
+def require_open_period(year: int, month: int) -> None:
+    if not 1 <= month <= 12 or not 2000 <= year <= 2200:
+        raise HTTPException(400, "Período inválido.")
+    today = local_today()
+    if (year, month) < (today.year, today.month):
+        raise HTTPException(403, "O mês está encerrado e não pode ser alterado.")
+
+
 def new_id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex[:12]}"
 
@@ -1448,6 +1456,7 @@ async def upcoming_bills(date: str, days: int = 7, family_id: str = Depends(get_
 @api_router.put("/bills/paid")
 async def set_bill_paid(body: PaidIn, user: dict = Depends(get_user)):
     family_id, _, _ = await require_family_manager_scope(user)
+    require_open_period(body.year, body.month)
     if not await db.categories.find_one({"category_id": body.category_id, "family_id": family_id}):
         raise HTTPException(404, "Conta não encontrada")
     key = {"family_id": family_id, "category_id": body.category_id, "year": body.year, "month": body.month}
@@ -1523,6 +1532,7 @@ async def delete_personal_item(item_id: str, user: dict = Depends(get_user)):
 @api_router.put("/personal/items/{item_id}/entry")
 async def set_personal_entry(item_id: str, body: PersonalEntryIn, user: dict = Depends(get_user)):
     family_id, user_id = await require_personal_scope(user)
+    require_open_period(body.year, body.month)
     key = {"item_id": item_id, "family_id": family_id, "owner_user_id": user_id}
     if not await db.personal_financial_items.find_one(key, NOID):
         raise HTTPException(404, "Item pessoal não encontrado.")
@@ -1622,6 +1632,7 @@ async def validate_expense_category(family_id: str, category_id: Optional[str]) 
 @api_router.post("/personal/expenses")
 async def add_personal_expense(body: PersonalExpenseIn, user: dict = Depends(get_user)):
     family_id, user_id = await require_personal_scope(user)
+    require_open_period(body.occurred_on.year, body.occurred_on.month)
     await validate_expense_category(family_id, body.category_id)
     rows = await db.rpc("record_personal_expense_transaction_v2", {
         "p_family_id": family_id,
@@ -1643,6 +1654,7 @@ async def add_personal_expense(body: PersonalExpenseIn, user: dict = Depends(get
 @api_router.post("/personal/incomes")
 async def add_personal_income(body: PersonalIncomeIn, user: dict = Depends(get_user)):
     family_id, user_id = await require_personal_scope(user)
+    require_open_period(body.occurred_on.year, body.occurred_on.month)
     rows = await db.rpc("record_personal_income_transaction", {
         "p_family_id": family_id,
         "p_owner_user_id": user_id,
@@ -1973,6 +1985,7 @@ async def add_family_financial_movement(
     body: FamilyMovementIn, user: dict = Depends(get_user)
 ):
     family_id, user_id, _ = await require_family_manager_scope(user)
+    require_open_period(body.occurred_on.year, body.occurred_on.month)
     if body.kind in {"personal_to_family_transfer", "family_to_personal_transfer", "direct_family_expense"}:
         raise HTTPException(400, "Use a operação própria em Contas para registrar essa movimentação.")
     rows = await db.rpc("record_family_financial_movement", {
@@ -1995,6 +2008,7 @@ async def add_family_financial_movement(
 @api_router.post("/family/cash-expenses")
 async def add_family_cash_expense(body: FamilyCashExpenseIn, user: dict = Depends(get_user)):
     family_id, user_id, _ = await require_family_manager_scope(user)
+    require_open_period(body.occurred_on.year, body.occurred_on.month)
     await validate_expense_category(family_id, body.category_id)
     bill_date = body.occurred_on
     if body.category_id and await db.bill_payments.find_one({
@@ -2021,6 +2035,7 @@ async def add_personal_family_transfer(
     body: FamilyTransferIn, user: dict = Depends(get_user)
 ):
     family_id, user_id, _ = await require_family_membership_scope(user)
+    require_open_period(body.occurred_on.year, body.occurred_on.month)
     if body.direction != "personal_to_family":
         raise HTTPException(403, "Transferências do caixa familiar para finanças pessoais não são permitidas.")
     rows = await db.rpc("record_personal_family_transfer", {
@@ -2146,6 +2161,7 @@ async def record_family_reimbursement_paid(
 @api_router.put("/entries")
 async def set_entry(body: EntryIn, user: dict = Depends(get_user)):
     family_id, _, _ = await require_family_manager_scope(user)
+    require_open_period(body.year, body.month)
     if not 1 <= body.month <= 12:
         raise HTTPException(400, "Mês inválido")
     if body.apply_all:
@@ -2324,6 +2340,7 @@ async def get_year(year: int, family_id: str = Depends(get_family_id), _report_u
 async def copy_previous(year: int, month: int, user: dict = Depends(get_user)):
     """Copy last month's expenses (variable values + fixed month-only values) into empty items of this month."""
     family_id, _, _ = await require_family_manager_scope(user)
+    require_open_period(year, month)
     if not 1 <= month <= 12:
         raise HTTPException(400, "Mês inválido")
     py, pm = (year - 1, 12) if month == 1 else (year, month - 1)
@@ -2408,6 +2425,7 @@ async def delete_goal(goal_id: str, family_id: str = Depends(get_family_id)):
 
 @api_router.put("/goals/{goal_id}/deposit")
 async def set_deposit(goal_id: str, body: DepositIn, family_id: str = Depends(get_family_id)):
+    require_open_period(body.year, body.month)
     g = await db.goals.find_one({"goal_id": goal_id, "family_id": family_id}, NOID)
     if not g:
         raise HTTPException(404, "Meta não encontrada")

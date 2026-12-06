@@ -76,6 +76,7 @@ def test_private_month_summary_is_owner_only_even_for_family_manager(monkeypatch
 
 
 def test_personal_write_cannot_target_another_users_item(monkeypatch):
+    monkeypatch.setattr(server, "local_today", lambda: server.date(2026, 11, 16))
     db = SimpleNamespace(
         family_memberships=Collection([{"family_id": "fam-a", "user_id": "member-a", "role": "member"}]),
         personal_financial_items=Collection([
@@ -119,6 +120,7 @@ def test_personal_list_and_year_include_only_the_authenticated_owner(monkeypatch
 
 
 def test_monthly_override_does_not_mutate_recurring_salary(monkeypatch):
+    monkeypatch.setattr(server, "local_today", lambda: server.date(2026, 11, 16))
     item = {"family_id": "fam-a", "owner_user_id": "user-a", "item_id": "salary", "kind": "income", "name": "Salário", "default_value": 2000}
     db = SimpleNamespace(
         family_memberships=Collection([{"family_id": "fam-a", "user_id": "user-a", "role": "member"}]),
@@ -208,6 +210,7 @@ def test_personal_family_transfers_change_aggregate_cash_without_exposing_privat
 
 
 def test_family_financial_movement_is_scoped_to_membership_and_rpc_key(monkeypatch):
+    monkeypatch.setattr(server, "local_today", lambda: server.date(2026, 11, 16))
     calls = []
 
     async def rpc(name, payload):
@@ -299,6 +302,7 @@ def test_admin_cannot_read_an_adult_private_report_even_if_profile_consent_is_tr
 
 
 def test_personal_family_transfer_is_scoped_and_idempotent(monkeypatch):
+    monkeypatch.setattr(server, "local_today", lambda: __import__("datetime").date(2026, 11, 16))
     calls = []
 
     async def rpc(name, payload):

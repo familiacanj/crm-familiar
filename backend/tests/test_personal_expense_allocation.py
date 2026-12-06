@@ -151,6 +151,7 @@ def test_mixed_expense_requires_exact_split_and_valid_scope():
 
 
 def test_personal_expense_calls_one_atomic_rpc_and_reuses_idempotency_key(monkeypatch):
+    monkeypatch.setattr(server, "local_today", lambda: date(2026, 11, 16))
     calls = []
 
     async def rpc(name, body):

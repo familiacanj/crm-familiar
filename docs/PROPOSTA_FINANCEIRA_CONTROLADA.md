@@ -92,3 +92,5 @@ A regra aprovada continua sendo a referência. O bloqueio de saída inversa e de
 Implementacao parcial local: gatilhos de fechamento protegem registros financeiros datados e entradas pessoais em seis tabelas, com testes isolados. Ainda nao equivalem a fechamento transacional completo nem preservacao de recorrencias; verificar conflitos com manutencao historica e exclusao de conta antes de homologar.
 
 Validacao adicional no Supabase local: insercoes validas no mes aberto e privacidade de receitas para seis identidades ficticias passaram; a matriz de privacidade e o fechamento integral permanecem incompletos.
+
+Protecao local adicional revalida periodos no fim das transacoes. Teste de virada usa relogio simulado; concorrencia, antecipacao de constraints, recorrencias e todos os fluxos financeiros permanecem pendentes. Nao equivale ao fechamento completo.

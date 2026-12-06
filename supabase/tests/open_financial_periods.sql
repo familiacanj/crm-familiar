@@ -20,4 +20,6 @@ insert into public.goal_deposits(goal_id,year,month,amount)
 values ('qa_open_goal',extract(year from now() at time zone 'America/Sao_Paulo')::int,extract(month from now() at time zone 'America/Sao_Paulo')::int,10);
 update public.personal_income_transactions set amount=11 where transaction_id='qa_open_income';
 delete from public.personal_income_transactions where transaction_id='qa_open_income';
+-- Exercise deferred commit guards before rolling back the synthetic fixtures.
+set constraints all immediate;
 rollback;

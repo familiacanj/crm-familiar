@@ -319,3 +319,5 @@ Manter este PRD atualizado quando uma decisão de produto for aprovada ou altera
 Atualizacao tecnica local: a protecao de periodos foi ampliada para seis tabelas financeiras no banco local de teste. O fechamento integral, preservacao de recorrencias e validacao dos fluxos permanecem pendentes; nao representa publicacao nem homologacao completa.
 
 Validacao local adicional: operacoes financeiras validas no mes aberto e isolamento de receitas pessoais entre identidades ficticias foram testados. Nao representam conclusao de todas as permissoes nem do fechamento integral.
+
+Protecao local adicional revalida periodos ao final da transacao, com teste de virada simulada. Fechamento completo, concorrencia, recorrencias e cobertura de todos os fluxos continuam pendentes.

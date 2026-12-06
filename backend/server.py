@@ -1982,14 +1982,8 @@ async def materialize_family_contribution_rules(
 ):
     if not 2000 <= year <= 2200 or not 1 <= month <= 12:
         raise HTTPException(400, "Período inválido.")
-    family_id, user_id, _ = await require_family_membership_scope(user)
-    rows = await db.rpc("materialize_family_contributions", {
-        "p_family_id": family_id,
-        "p_owner_user_id": user_id,
-        "p_year": year,
-        "p_month": month,
-    })
-    return {"year": year, "month": month, "movements": rows}
+    await require_family_membership_scope(user)
+    raise HTTPException(403, "Contribuições precisam de confirmação de recebimento pelo administrador.")
 
 
 @api_router.post("/family/financial-movements")

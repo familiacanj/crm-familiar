@@ -1,33 +1,86 @@
-# Proposta financeira para aprovação
+# Proposta financeira controlada — para revisão
 
-Esta proposta não altera o banco nem autoriza publicação. Os detalhes abaixo precisam ser aprovados antes da implementação.
+Esta proposta reúne as regras confirmadas em 06/12/2026. Sua aprovação não autoriza automaticamente publicação ou migração de produção. O texto final recebido menciona “FIM DO PROMPT”, mas essa marca não aparece como linha final no arquivo.
 
-## Extratos
+## 1. O que será preservado
 
-Na área Início, adicionar uma ação “Ver extrato” ao resumo selecionado e manter o seletor de mês. O extrato pessoal reúne receitas, despesas com parcelas pessoal/casa e transferências enviadas, restrito ao titular e às autorizações existentes para menores ou relatórios. O familiar reúne movimentos compartilhados e descrições sanitizadas. Meses encerrados permanecem consultáveis. Ordenar por data e identificador estável, com paginação e valores negativos/positivos explícitos; não somar a parcela familiar como entrada de caixa.
+- Login Google, convites, PWA, identidade visual, navegação e privacidade das finanças pessoais.
+- Despesa da casa paga diretamente pelo integrante é registrada sem aprovação prévia: saída pessoal, despesa e contribuição familiar e realizado da categoria, sem alterar o caixa familiar. Compra mista mantém a separação e é lançada uma única vez.
+- Extratos e relatórios de meses encerrados permanecem disponíveis para consulta; as autorizações de responsáveis por menores e de compartilhamento de relatórios continuam aplicáveis.
+- Histórico financeiro anterior, inclusive eventuais transferências inversas e reembolsos já registrados, continua íntegro e considerado nos cálculos históricos. Nenhum dado real será apagado ou reclassificado automaticamente.
 
-## Fechamento e controle de acesso
+## 2. Contribuições em dinheiro
 
-Usar o mês vigente em America/Sao_Paulo para conferir o período original e o novo período em toda edição, exclusão ou decisão. O servidor e funções transacionais devem aplicar a mesma regra, incluindo acessos diretos ao banco. Transferências e lançamentos vinculados devem ser bloqueados de forma consistente. Planejamento de orçamento e lançamentos financeiros são estruturas distintas: definir explicitamente se o bloqueio de períodos antigos cobre ambos antes de mudar o comportamento. Reduzir os privilégios diretos de escrita em entries e bill_payments e testar RLS e API com todos os papéis. Não depender do relógio ou do controle da tela.
+### Entrega direta ao administrador
 
-## Edição e exclusão
+O proprietário ou administrador autorizado registra o recebimento, seleciona o integrante contribuinte e informa valor, data e identificação da operação. A confirmação da entrega gera, em uma única transação, o crédito no caixa e o lançamento pessoal vinculado do integrante, com categoria e descrição compartilhada mínimas. O integrante é notificado. O gestor não ganha acesso ao restante das finanças pessoais do contribuinte.
 
-Lançamentos exclusivamente pessoais podem ser alterados pelo titular durante o mês vigente. Uma exclusão operacional marca o registro e remove-o dos cálculos, preservando versão anterior e autor. Em lançamentos familiares, somente gestor autorizado pode aplicar mudança. Operações devem ser atômicas, com bloqueio das linhas envolvidas, validação de período e família, controle de versão para evitar edição concorrente e idempotência em repetição. Recálculos de mês, ano e saldos transportados devem excluir itens operacionalmente excluídos.
+### Transferência informada pelo integrante
 
-## Despesas mistas
+O integrante informa uma transferência; ela fica **pendente** e não aumenta o caixa nem é considerada contribuição confirmada. Somente proprietário ou administrador autorizado pode confirmar o recebimento. A confirmação gera atomicamente o débito pessoal e o crédito familiar vinculados, registra ator e horário e notifica o integrante. A recusa registra motivo, mantém o caixa inalterado e notifica o solicitante.
 
-Manter um lançamento pessoal e seu movimento familiar vinculado. Alterações exclusivamente pessoais não podem modificar o valor familiar. Mudanças que afetem valor familiar, data, categoria ou exclusão da parcela compartilhada exigem autorização familiar e atualização atômica dos dois lados. A auditoria compartilhada registra somente dados familiares; a descrição pessoal fica privada. Definir com o produto como tratar uma exclusão parcial e um total que deixe de fechar antes de implementar.
+**Proposta para aprovação:** enquanto pendente, mostrar o compromisso separado do saldo pessoal efetivo, sem debitar esse saldo; opcionalmente exibir um saldo projetado identificado como estimativa. Isso não presume que o dinheiro continua na conta bancária real. A contabilização efetiva ocorrerá na confirmação. Definir com o proprietário como representar o dinheiro já enviado mas ainda não recebido, sem confundir o saldo do aplicativo com o saldo bancário.
 
-## Transferências e reembolsos antigos
+### Evitar duplicidade
 
-Bloquear novas operações família→pessoal na API e na função de banco, preservando registros históricos e leitura dos cálculos. Desativar a criação de novos reembolsos e pagamentos relacionados ao fluxo antigo após mapear dependências, sem apagar tabelas ou dados. Uma correção de contribuição incorreta deve ser um ajuste administrativo auditado, não um pagamento de volta: reverter contabilmente o lançamento errado dentro do mês, com checagem de saldo e transação única. A regra para dinheiro já utilizado e eventual saldo negativo exige decisão explícita antes da implementação.
+Cada intenção recebe um identificador estável; confirmação bloqueia a pendência e usa chave idempotente e restrição única no banco. Repetições devolvem o mesmo resultado; duas confirmações concorrentes não geram dois créditos. Se o administrador recebeu dinheiro já informado pelo integrante, deve confirmar a pendência correspondente em vez de criar outra contribuição. A tela deve procurar pendências do integrante e alertar sobre possíveis correspondências por valor e data, sem bloquear automaticamente contribuições legítimas com valores iguais. Definir a regra final de vinculação manual e tratamento de duplicidade não percebida.
 
-## Solicitações e auditoria
+## 3. Proibição de devolução e caminhos antigos
 
-Criar pedido com identificador, família, lançamento, proposta limitada à parcela compartilhada, justificativa, versão original e estados pendente/aprovado/recusado/expirado. Um gestor autorizado decide; o original permanece intacto até aprovação. Na aprovação conferir novamente papel, versão e mês; registrar decisão e aplicar a alteração atomicamente. Proposta para aprovação: pedidos ainda pendentes ao fechar o mês expiram sem alterar o lançamento; consultar histórico continua permitido.
+Não permitir novas transferências do caixa para finanças pessoais, saque para uso pessoal, reembolso de despesa voluntariamente paga como contribuição, nem cancelamento unilateral de contribuição confirmada. Bloquear na interface, no backend e nas funções ou privilégios de banco, respeitando os caminhos diretos existentes. Antes disso, mapear todos os consumidores e registros antigos; manter leitura e fórmulas necessárias ao histórico.
 
-Registrar eventos imutáveis de criação, solicitação, decisão, edição e exclusão, com ator, momento, motivo e dados anteriores/posteriores estritamente necessários. Manter trilhas pessoais e familiares separadas, sem expor descrições privadas de adultos. Notificações devem atingir somente solicitante e gestores autorizados.
+Correção de erro de lançamento é uma operação administrativa auditada, distinta de devolução. Não implementar estorno de contribuição confirmada até aprovar uma regra técnica específica, incluindo dinheiro já usado, saldo insuficiente, concorrência e efeitos sobre meses posteriores. Registros financeiros não devem ser fisicamente apagados para corrigir uma contribuição.
 
-## Validação antes de publicar
+## 4. Exclusão administrativa de pagamento indevido
 
-Em ambiente isolado, usar proprietários, administradores, adultos, menores, responsáveis, superadministrador e outra família. Testar API e acesso direto, meses atuais/passados/futuros, mudança de data, concorrência, idempotência, saldos, reversão, privacidade, exportações e falhas no meio da transação. Confirmar restauração de backup antes de migrar. Publicação depende de homologação e autorização separada.
+No mês aberto, proprietário ou administrador autorizado poderá excluir operacionalmente a parcela familiar de um pagamento indevido, com justificativa obrigatória. A operação deve, atomicamente, retirar o valor da despesa familiar, da contribuição do integrante e do realizado da categoria; corrigir a saída pessoal vinculada; recalcular indicadores; registrar auditoria e notificar o titular. O saldo do caixa não muda quando a despesa foi paga diretamente com recursos pessoais.
+
+Em despesa mista, preservar a parcela exclusivamente pessoal legítima e sua descrição privada. Uma forma proposta é manter o registro pessoal com a parcela pessoal válida e marcar a parcela familiar como excluída, com vínculo e eventos de auditoria preservados. O gestor recebe apenas dados necessários à parcela familiar. Se a descrição ou os valores não permitirem uma correção segura sem expor informação privada, impedir a operação e orientar solicitação ao titular. Testar falha de qualquer parte para garantir reversão completa.
+
+## 5. Fechamento mensal
+
+Meses encerrados ficam somente para consulta: bloquear criação retroativa, edição, exclusão, confirmação e aprovação que os alterem, bem como alterações do planejamento. Validar o mês de origem e de destino, a data informada e a data de efetivação no servidor e nas operações do banco. Usar America/Sao_Paulo; o frontend apenas orienta e não é a proteção principal. Restringir escrita direta nas tabelas e testar políticas e privilégios para todos os papéis.
+
+**Proposta para aprovação:** solicitações de correção sem decisão expiram no fechamento. Transferências aguardando confirmação permanecem pendentes; quando confirmadas em mês posterior, a efetivação ocorre exclusivamente no mês vigente e preserva a data original da solicitação. Nenhuma pendência reabre o mês encerrado.
+
+## 6. Extratos, edição e solicitações
+
+Em Início, oferecer “Ver extrato” para a área e mês selecionados. O pessoal mostra receitas, despesas pessoais, despesas da casa, mistas, transferências pendentes e confirmadas e exclusões visíveis ao titular. O familiar mostra contribuições confirmadas, despesas diretas dos integrantes, saídas do caixa, pendências destinadas ao gestor e histórico autorizado. Valores pendentes não entram nos totais efetivos. Meses encerrados são consultáveis. Paginação e ordenação estável evitam omissões em volumes grandes.
+
+O titular pode editar despesas exclusivamente pessoais no mês aberto. O integrante comum solicita correção quando houver parcela familiar; o original permanece intacto até a decisão de um gestor autorizado. A aprovação ou recusa verifica família, papel, versão do registro e fechamento; alteração e auditoria são atômicas. Para mistas, a parcela pessoal nunca é exposta no pedido familiar além do estritamente necessário. Exclusões operacionais preservam histórico e saem dos cálculos conforme a parcela e as regras aprovadas.
+
+## 7. Notificações e auditoria
+
+Notificar pessoas envolvidas e gestores autorizados sobre transferência pendente, confirmação, recusa, solicitação, aprovação ou recusa de correção e exclusão administrativa. Cada evento deve ter destinatários específicos, estado de leitura e histórico, sem detalhes pessoais indevidos. Push, som e vibração podem ser tratados em etapa futura.
+
+Registrar identificador do lançamento, operação, autor, momento, decisão, responsável, justificativa e valores anteriores e posteriores necessários. Separar trilha pessoal da familiar, restringir acesso por família e papel e evitar descrição privada na trilha compartilhada. Salvar alteração, evento de auditoria e notificações de maneira transacional ou com mecanismo confiável de entrega posterior.
+
+## 8. Alterações previstas e preservação
+
+- **Telas:** estados pendente/confirmada/recusada, identificação do contribuinte, confirmação por gestor, extratos, histórico e notificações; mudanças devem respeitar o layout atual.
+- **Backend:** operações específicas para solicitação, recebimento, decisão, correção e consulta; autorização por família e perfil, validação de mês, idempotência e respostas claras. Bloquear operações antigas incompatíveis.
+- **Supabase:** estruturas para pendências, auditoria e notificações; funções transacionais, restrições de unicidade, controle de concorrência e políticas/privilégios mínimos. Revisar `entries` e `bill_payments`, além das funções financeiras e vínculos existentes. O desenho exato de tabelas, índices e migrações será aprovado antes da execução.
+- **Migração:** inventariar e reconciliar dados históricos somente por leitura, validar backup e restauração, executar migrações aditivas em ambiente isolado e homologar compatibilidade com versões existentes. Não converter automaticamente transferências antigas confirmadas em pendências. Preparar reversão e observar cálculos antes de qualquer migração de produção.
+
+## 9. Testes e critérios de aceite
+
+Usar dados fictícios em ambiente isolado. Testar proprietário, administrador, integrante adulto, menor, responsável autorizado, superadministrador e usuário de outra família; consulta, inclusão, alteração e exclusão pela API e pelos caminhos de banco autorizados. Confirmar que nenhum adulto acessa dados pessoais de outro sem autorização prevista.
+
+Exercitar recebimento direto e transferência pendente/confirmada/recusada; repetição e confirmações simultâneas; entrega direta que corresponde a uma pendência; valores iguais legítimos; datas e mudança de mês. Verificar que somente confirmação aumenta o caixa e que cada lado é registrado uma vez.
+
+Testar despesa familiar direta, mista e exclusão administrativa, inclusive falhas intermediárias: parcela pessoal preservada quando legítima, caixa inalterado, realizado e contribuições corrigidos, notificação e auditoria, nenhuma descrição privada exposta. Testar meses encerrados, mudança da data e virada de mês em São Paulo; nenhuma operação pode alterar período encerrado.
+
+Validar saldo transportado, relatórios anual pessoal e familiar e exportações, acesso ao histórico, notificações, login, convites, PWA e responsividade. Comparar resultados com cenários calculados manualmente e testar restauração de backup antes de publicação. Homologação e autorização do proprietário são necessárias antes da produção.
+
+## 10. Decisões para aprovação
+
+1. Como apresentar o saldo pessoal pendente e projetado e a data de efetivação quando o dinheiro já saiu da conta bancária.
+2. Como o gestor deve associar uma entrega direta a uma pendência e tratar uma duplicidade já confirmada.
+3. Regra técnica de correção administrativa de contribuição confirmada, especialmente se o caixa já utilizou o valor.
+4. Tratamento de pendências e pedidos na virada do mês, incluindo criação de nova operação no mês aberto.
+5. Apresentação e correção das parcelas de despesa mista, especialmente quando a parcela pessoal legítima é contestada.
+6. Campos visíveis em auditoria e notificações, retenção e quem recebe cada evento.
+
+## Aprovação de 06/12/2026
+
+As seis decisões foram aprovadas: pendências separadas e saldo projetado; prevenção de duplicidade; nenhuma edição ou estorno de contribuição confirmada nesta etapa; correções pendentes expiram no fechamento enquanto transferências pendentes permanecem abertas e são efetivadas no mês corrente; proteção da parcela pessoal mista; auditoria e notificação obrigatórias. Central de notificações, comunicados por superadministrador e gestores familiares e avisos de vencimento também foram autorizados. Implementação e homologação permanecem em andamento.

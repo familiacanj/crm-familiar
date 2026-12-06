@@ -1221,6 +1221,8 @@ async def update_member(member_id: str, body: MemberIn, user: dict = Depends(get
 async def delete_member(member_id: str, user: dict = Depends(get_user)):
     user = await require_family_manager(user)
     family_id = user["family_id"]
+    if await db.entries.find_one({"family_id": family_id, "ref_type": "member", "ref_id": member_id}):
+        raise HTTPException(409, "Esta pessoa possui histórico financeiro e não pode ser excluída.")
     await db.members.delete_one({"member_id": member_id, "family_id": family_id})
     await db.entries.delete_many({"family_id": family_id, "ref_id": member_id})
     await db.categories.update_many({"family_id": family_id, "member_id": member_id}, {"$set": {"member_id": None}})
@@ -1415,6 +1417,16 @@ async def update_category(category_id: str, body: CategoryUpdate, user: dict = D
 async def delete_category(category_id: str, user: dict = Depends(get_user)):
     user = await require_family_manager(user)
     family_id = user["family_id"]
+    references = (
+        (db.entries, {"family_id": family_id, "ref_type": "category", "ref_id": category_id}),
+        (db.bill_payments, {"family_id": family_id, "category_id": category_id}),
+        (db.family_financial_movements, {"family_id": family_id, "category_id": category_id}),
+        (db.personal_expense_transactions, {"family_id": family_id, "category_id": category_id}),
+        (db.personal_income_transactions, {"family_id": family_id, "category_id": category_id}),
+    )
+    for collection, key in references:
+        if await collection.find_one(key):
+            raise HTTPException(409, "Esta categoria possui histórico financeiro e não pode ser excluída.")
     await db.categories.delete_one({"category_id": category_id, "family_id": family_id})
     await db.entries.delete_many({"family_id": family_id, "ref_id": category_id})
     await db.bill_payments.delete_many({"family_id": family_id, "category_id": category_id})

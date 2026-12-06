@@ -209,7 +209,7 @@ def test_personal_family_transfers_change_aggregate_cash_without_exposing_privat
     assert summary["contributions"] == 9500
 
 
-def test_family_financial_movement_is_scoped_to_membership_and_rpc_key(monkeypatch):
+def test_legacy_manual_cash_contribution_is_blocked(monkeypatch):
     monkeypatch.setattr(server, "local_today", lambda: server.date(2026, 11, 16))
     calls = []
 
@@ -226,11 +226,10 @@ def test_family_financial_movement_is_scoped_to_membership_and_rpc_key(monkeypat
         kind="cash_contribution", amount=9000, occurred_on="2026-11-14",
         description="Contribuição mensal", idempotency_key="salary-2026-11",
     )
-    first = asyncio.run(server.add_family_financial_movement(body, {"user_id": "user-a", "family_id": "fam-a"}))
-    second = asyncio.run(server.add_family_financial_movement(body, {"user_id": "user-a", "family_id": "fam-a"}))
-    assert first["movement_id"] == second["movement_id"]
-    assert calls[0][0] == "record_family_financial_movement"
-    assert calls[0][1]["p_idempotency_key"] == calls[1][1]["p_idempotency_key"]
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(server.add_family_financial_movement(body, {"user_id": "user-a", "family_id": "fam-a"}))
+    assert exc.value.status_code == 403
+    assert calls == []
 
 
 def test_member_cannot_change_shared_budget_entries(monkeypatch):
@@ -307,7 +306,7 @@ def test_personal_family_transfer_is_scoped_and_idempotent(monkeypatch):
 
     async def rpc(name, payload):
         calls.append((name, payload))
-        return [{"transfer_id": "xfer-1", "family_movement_id": "move-1", "idempotent": len(calls) > 1}]
+        return [{"contribution_id": "pending-1", "status": "pending"}]
 
     db = SimpleNamespace(
         family_memberships=Collection([{"family_id": "fam-a", "user_id": "user-a", "role": "member"}]),
@@ -321,9 +320,10 @@ def test_personal_family_transfer_is_scoped_and_idempotent(monkeypatch):
     user = {"user_id": "user-a", "family_id": "fam-a"}
     first = asyncio.run(server.add_personal_family_transfer(body, user))
     second = asyncio.run(server.add_personal_family_transfer(body, user))
-    assert first["transfer_id"] == second["transfer_id"]
-    assert calls[0][0] == "record_personal_family_transfer"
-    assert calls[0][1]["p_idempotency_key"] == calls[1][1]["p_idempotency_key"]
+    assert first["contribution_id"] == second["contribution_id"]
+    assert first["status"] == "pending"
+    assert calls[0][0] == "request_family_contribution"
+    assert calls[0][1]["p_key"] == calls[1][1]["p_key"]
 
 
 def test_member_cannot_pay_family_reimbursement(monkeypatch):

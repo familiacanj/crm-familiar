@@ -328,6 +328,19 @@ class FamilyTransferIn(BaseModel):
         return normalized
 
 
+class ContributionDecisionIn(BaseModel):
+    decision: Literal["confirmed", "rejected"]
+    reason: Optional[str] = Field(default=None, max_length=240)
+
+
+class DirectContributionIn(BaseModel):
+    contributor_id: str = Field(min_length=1, max_length=160)
+    amount: float = Field(gt=0, le=1_000_000_000)
+    description: str = Field(min_length=1, max_length=240)
+    idempotency_key: str = Field(min_length=1, max_length=150)
+    pending_id: Optional[uuid.UUID] = None
+
+
 class ContributionRuleIn(BaseModel):
     label: str = Field(min_length=1, max_length=100)
     amount: float = Field(gt=0, le=1_000_000_000)
@@ -1990,25 +2003,8 @@ async def materialize_family_contribution_rules(
 async def add_family_financial_movement(
     body: FamilyMovementIn, user: dict = Depends(get_user)
 ):
-    family_id, user_id, _ = await require_family_manager_scope(user)
-    require_open_period(body.occurred_on.year, body.occurred_on.month)
-    if body.kind in {"personal_to_family_transfer", "family_to_personal_transfer", "direct_family_expense"}:
-        raise HTTPException(400, "Use a operação própria em Contas para registrar essa movimentação.")
-    rows = await db.rpc("record_family_financial_movement", {
-        "p_family_id": family_id,
-        "p_created_by_user_id": user_id,
-        "p_kind": body.kind,
-        "p_amount": body.amount,
-        "p_occurred_on": body.occurred_on.isoformat(),
-        "p_description": body.description,
-        "p_idempotency_key": body.idempotency_key,
-        "p_category_id": body.category_id,
-        "p_source_rule_id": None,
-        "p_reimbursement_requested": False,
-    })
-    if not rows:
-        raise HTTPException(503, "Não foi possível registrar a movimentação financeira.")
-    return rows[0]
+    await require_family_manager_scope(user)
+    raise HTTPException(403, "Use o registro de recebimento para identificar o contribuinte.")
 
 
 @api_router.post("/family/cash-expenses")
@@ -2044,17 +2040,59 @@ async def add_personal_family_transfer(
     require_open_period(body.occurred_on.year, body.occurred_on.month)
     if body.direction != "personal_to_family":
         raise HTTPException(403, "Transferências do caixa familiar para finanças pessoais não são permitidas.")
-    rows = await db.rpc("record_personal_family_transfer", {
+    rows = await db.rpc("request_family_contribution", {
         "p_family_id": family_id,
-        "p_owner_user_id": user_id,
-        "p_direction": body.direction,
+        "p_user_id": user_id,
         "p_amount": body.amount,
-        "p_occurred_on": body.occurred_on.isoformat(),
+        "p_date": body.occurred_on.isoformat(),
         "p_description": body.description,
-        "p_idempotency_key": body.idempotency_key,
+        "p_key": body.idempotency_key,
     })
     if not rows:
         raise HTTPException(503, "Não foi possível registrar a transferência.")
+    return rows[0]
+
+
+@api_router.get("/family/contributions/pending")
+async def list_pending_contributions(user: dict = Depends(get_user)):
+    family_id, user_id, membership = await require_family_membership_scope(user)
+    filters = {"family_id": family_id, "status": "pending"}
+    if membership.get("role") not in ("owner", "admin"):
+        filters["contributor_id"] = user_id
+    return await db.pending_family_contributions.find(filters, NOID).sort("created_at", 1).to_list(5000)
+
+
+@api_router.post("/family/contributions/{contribution_id}/decision")
+async def decide_contribution(contribution_id: str, body: ContributionDecisionIn, user: dict = Depends(get_user)):
+    family_id, user_id, _ = await require_family_manager_scope(user)
+    if body.decision == "rejected" and not (body.reason or "").strip():
+        raise HTTPException(400, "Informe o motivo da recusa.")
+    try:
+        uuid.UUID(contribution_id)
+    except ValueError:
+        raise HTTPException(400, "Contribuição inválida.")
+    rows = await db.rpc("decide_family_contribution", {
+        "p_family_id": family_id, "p_manager_id": user_id,
+        "p_contribution_id": contribution_id, "p_decision": body.decision,
+        "p_reason": (body.reason or "").strip() or None,
+    })
+    if not rows:
+        raise HTTPException(503, "Não foi possível registrar a decisão.")
+    return rows[0]
+
+
+@api_router.post("/family/contributions/direct")
+async def record_direct_contribution(body: DirectContributionIn, user: dict = Depends(get_user)):
+    family_id, user_id, _ = await require_family_manager_scope(user)
+    if not body.description.strip() or not body.idempotency_key.strip():
+        raise HTTPException(400, "Informe os dados do recebimento.")
+    rows = await db.rpc("record_direct_family_contribution", {
+        "p_family_id": family_id, "p_manager_id": user_id, "p_contributor_id": body.contributor_id,
+        "p_amount": body.amount, "p_description": body.description.strip(), "p_key": body.idempotency_key.strip(),
+        "p_pending_id": str(body.pending_id) if body.pending_id else None,
+    })
+    if not rows:
+        raise HTTPException(503, "Não foi possível registrar o recebimento.")
     return rows[0]
 
 

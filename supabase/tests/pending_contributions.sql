@@ -50,6 +50,15 @@ begin
     perform public.decide_family_contribution('qa_pending_family','qa_pending_owner',v.contribution_id,'rejected','QA');
     raise exception 'confirmed contribution reversed';
   exception when check_violation then null; end;
+  v := public.request_family_contribution('qa_pending_family','qa_pending_member',25,'2020-01-01','QA refusal','qa_reject');
+  v2 := public.decide_family_contribution('qa_pending_family','qa_pending_owner',v.contribution_id,'rejected','Nao recebido');
+  if v2.status <> 'rejected' or v2.transfer_id is not null then raise exception 'rejection failed'; end if;
+  v := public.record_direct_family_contribution('qa_pending_family','qa_pending_owner','qa_pending_member',30,'Entrega QA','direct-test',null);
+  v2 := public.record_direct_family_contribution('qa_pending_family','qa_pending_owner','qa_pending_member',30,'Entrega QA','direct-test',null);
+  if v.status <> 'confirmed' or v.contribution_id <> v2.contribution_id then raise exception 'direct receipt not idempotent'; end if;
+  v := public.request_family_contribution('qa_pending_family','qa_pending_member',40,'2020-01-01','QA match','qa_match');
+  v2 := public.record_direct_family_contribution('qa_pending_family','qa_pending_owner','qa_pending_member',40,'QA match','other-key',v.contribution_id);
+  if v2.contribution_id <> v.contribution_id or v2.status <> 'confirmed' then raise exception 'pending match failed'; end if;
 end $$;
 set constraints all immediate;
 rollback;

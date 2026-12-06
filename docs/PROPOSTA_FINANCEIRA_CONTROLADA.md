@@ -96,3 +96,5 @@ Validacao adicional no Supabase local: insercoes validas no mes aberto e privaci
 Protecao local adicional revalida periodos no fim das transacoes. Teste de virada usa relogio simulado; concorrencia, antecipacao de constraints, recorrencias e todos os fluxos financeiros permanecem pendentes. Nao equivale ao fechamento completo.
 
 Base de pendencias criada apenas no banco local de teste; API, telas, confirmacao concorrente, recebimento direto, auditoria e notificacoes completas permanecem pendentes. O comportamento publicado/local da API atual ainda registra transferencias imediatamente; nao publicar esta etapa isolada.
+
+Integracao local em andamento: envio gera pendencia; gestores podem confirmar, recusar ou registrar entrega direta; UI apresenta pendencias e saldo projetado. Testes automatizados e concorrencia parcial passaram, mas ainda faltam homologacao por navegador, cobertura completa de caminhos legados, auditoria/notificacoes e fechamento integral. Nao publicar como concluido.

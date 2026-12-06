@@ -112,7 +112,7 @@ export default function Accounts() {
         } });
         transferKey.current = null;
         transferFingerprint.current = null;
-        setFeedback("Transferência salva uma vez no seu saldo e no caixa familiar.");
+        setFeedback("Transferência informada. Aguarde a confirmação do administrador.");
       } else if (kind === "income") {
         const fingerprint = `${date}|${value.toFixed(2)}|${source.trim()}`;
         if (!incomeKey.current || incomeFingerprint.current !== fingerprint) {
@@ -197,7 +197,7 @@ export default function Accounts() {
         <Text style={styles.label}>Valor em reais</Text>
         <TextInput testID="account-amount" accessibilityLabel="Valor em reais" keyboardType="decimal-pad" value={amount} onChangeText={setAmount} style={styles.input} placeholder="0,00" placeholderTextColor={colors.muted} />
 
-        {transferMode ? <Text style={styles.transferHint}>O valor será debitado uma vez das suas finanças e creditado uma vez no caixa da família.</Text> : kind === "income" ? <>
+        {transferMode ? <Text style={styles.transferHint}>O valor ficará pendente até o administrador confirmar o recebimento. Só então será registrado nos saldos.</Text> : kind === "income" ? <>
           <Text style={styles.label}>De onde veio o dinheiro?</Text>
           <TextInput testID="account-source" accessibilityLabel="De onde veio o dinheiro?" maxLength={240} value={source} onChangeText={setSource} style={styles.input} placeholder="Ex.: salário, faxina, serviço extra" placeholderTextColor={colors.muted} />
         </> : <>

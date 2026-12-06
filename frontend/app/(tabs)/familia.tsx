@@ -1,7 +1,8 @@
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { Platform, RefreshControl, ScrollView, Share, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Platform, RefreshControl, ScrollView, Share, Text, TextInput, View } from "react-native";
+import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/src/auth";
@@ -11,6 +12,8 @@ import { api, InviteCreated } from "@/src/api";
 import { invalidateAll, useFamily, useMyFamilies } from "@/src/queries";
 import { makeStyles, useTheme } from "@/src/theme";
 import { Avatar, BigButton, ErrorState, FONT, Icon, Loading, Tap } from "@/src/ui";
+
+type PendingContribution = { contribution_id: string; contributor_id: string; amount: number; requested_on: string };
 
 export default function Familia() {
   const styles = useStyles();
@@ -29,6 +32,49 @@ export default function Familia() {
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [welcomeVisible, setWelcomeVisible] = useState(routeParams.welcome === "1");
   const [familyActionError, setFamilyActionError] = useState<string | null>(null);
+  const [decisionReason, setDecisionReason] = useState<Record<string, string>>({});
+  const [deciding, setDeciding] = useState<string | null>(null);
+  const [directContributor, setDirectContributor] = useState<string | null>(null);
+  const [directAmount, setDirectAmount] = useState("");
+  const [directBusy, setDirectBusy] = useState(false);
+  const [possibleDuplicate, setPossibleDuplicate] = useState(false);
+  const directKey = useRef<string | null>(null);
+  const pending = useQuery({ queryKey: ["pending-contributions", user?.family_id], queryFn: () => api<PendingContribution[]>("/family/contributions/pending"), enabled: !!user?.family_id });
+
+  const decide = async (item: PendingContribution, decision: "confirmed" | "rejected") => {
+    const reason = (decisionReason[item.contribution_id] ?? "").trim();
+    if (decision === "rejected" && !reason) { setFamilyActionError("Informe o motivo da recusa."); return; }
+    setDeciding(item.contribution_id);
+    setFamilyActionError(null);
+    try {
+      await api(`/family/contributions/${item.contribution_id}/decision`, { method: "POST", body: { decision, reason: reason || null } });
+      await pending.refetch();
+      await invalidateAll();
+    } catch (e: any) { setFamilyActionError(e?.message ?? "Não foi possível registrar a decisão."); }
+    finally { setDeciding(null); }
+  };
+
+  const recordDirect = async () => {
+    const amount = Number(directAmount.replace(",", "."));
+    if (!directContributor || !Number.isFinite(amount) || amount <= 0) { setFamilyActionError("Escolha a pessoa e informe um valor válido."); return; }
+    if (pending.isLoading || pending.isError) { setFamilyActionError("Confira as pendências antes de registrar o recebimento."); return; }
+    if (!possibleDuplicate && pending.data?.some((item) => item.contributor_id === directContributor && Number(item.amount) === amount)) {
+      setPossibleDuplicate(true);
+      setFamilyActionError("Há uma pendência com o mesmo valor. Se for a mesma entrega, confirme-a acima; se for outra entrega, toque em Registrar outra entrega."); return;
+    }
+    setDirectBusy(true);
+    setFamilyActionError(null);
+    directKey.current ??= `direct:${user?.user_id}:${Date.now()}`;
+    try {
+      await api("/family/contributions/direct", { method: "POST", body: { contributor_id: directContributor, amount, description: "Dinheiro entregue ao administrador", idempotency_key: directKey.current } });
+      directKey.current = null;
+      setDirectAmount("");
+      setPossibleDuplicate(false);
+      await pending.refetch();
+      await invalidateAll();
+    } catch (e: any) { setFamilyActionError(e?.message ?? "Não foi possível registrar o recebimento."); }
+    finally { setDirectBusy(false); }
+  };
 
   useEffect(() => {
     if (routeParams.welcome === "1") router.replace("/(tabs)/familia");
@@ -131,6 +177,27 @@ export default function Familia() {
             </View>
           ) : null}
           {familyActionError ? <Text style={styles.inviteError} testID="family-action-error">{familyActionError}</Text> : null}
+
+          {pending.data?.length ? <View style={styles.card} testID="pending-contributions">
+            <Text style={styles.section}>Contribuições aguardando confirmação</Text>
+            <Text style={styles.sectionHint}>Os valores ainda não entraram no caixa da família.</Text>
+            {pending.data.map((item) => <View key={item.contribution_id} style={{ gap: 8 }}>
+              <Text style={styles.uName}>{f.users.find((u) => u.user_id === item.contributor_id)?.name ?? "Integrante"} · {brl(item.amount)}</Text>
+              <Text style={styles.uMail}>Informada em {item.requested_on.split("-").reverse().join("/")}</Text>
+              {canManageFamily ? <>
+                <BigButton testID={`confirm-contribution-${item.contribution_id}`} title="Confirmar recebimento" icon="check-circle" loading={deciding === item.contribution_id} disabled={!!deciding} onPress={() => void decide(item, "confirmed")} />
+                <TextInput accessibilityLabel="Motivo da recusa" placeholder="Motivo da recusa" value={decisionReason[item.contribution_id] ?? ""} onChangeText={(value) => setDecisionReason((prev) => ({ ...prev, [item.contribution_id]: value }))} style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 10, color: colors.onSurface }} />
+                <BigButton testID={`reject-contribution-${item.contribution_id}`} title="Recusar recebimento" icon="close-circle" variant="secondary" disabled={!!deciding} onPress={() => void decide(item, "rejected")} />
+              </> : null}
+            </View>)}
+          </View> : null}
+          {canManageFamily ? <View style={styles.card} testID="direct-contribution">
+            <Text style={styles.section}>Dinheiro recebido diretamente</Text>
+            <Text style={styles.sectionHint}>Escolha quem entregou o dinheiro. Se já houver uma pendência correspondente, confirme-a acima.</Text>
+            {f.users.map((u) => <BigButton key={u.user_id} testID={`direct-contributor-${u.user_id}`} title={`${directContributor === u.user_id ? "✓ " : ""}${u.name}`} variant="ghost" disabled={directBusy} onPress={() => { directKey.current = null; setPossibleDuplicate(false); setDirectContributor(u.user_id); }} />)}
+            <TextInput accessibilityLabel="Valor recebido" placeholder="Valor recebido" keyboardType="decimal-pad" editable={!directBusy} value={directAmount} onChangeText={(value) => { directKey.current = null; setPossibleDuplicate(false); setDirectAmount(value); }} style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 10, color: colors.onSurface }} />
+            <BigButton testID="direct-contribution-save" title={possibleDuplicate ? "Registrar outra entrega" : "Registrar recebimento"} icon="cash-check" loading={directBusy} disabled={directBusy} onPress={() => void recordDirect()} />
+          </View> : null}
 
           {canManageFamily ? (
             <View style={styles.invite} testID="invite-card">

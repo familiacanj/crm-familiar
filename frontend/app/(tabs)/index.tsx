@@ -14,6 +14,7 @@ import { makeStyles, useTheme } from "@/src/theme";
 import { Avatar, ErrorState, FONT, Loading, MonthSelector, Tap } from "@/src/ui";
 
 type PersonalSummary = { income: number; planned_income?: number; expenses: number; personal_expenses: number; family_paid_expenses: number; cash_transfers_out: number; total_outflows?: number; balance: number };
+type PendingContribution = { contributor_id: string; amount: number };
 type Area = "family" | "personal";
 
 export default function Home() {
@@ -36,6 +37,14 @@ export default function Home() {
     queryFn: () => api<PersonalSummary>(`/personal/summary/${year}/${month}`),
     enabled: area === "personal",
   });
+  const pending = useQuery({
+    queryKey: ["pending-contributions", user?.family_id],
+    queryFn: () => api<PendingContribution[]>("/family/contributions/pending"),
+    enabled: area === "personal" && !!user?.family_id,
+  });
+  const today = new Date();
+  const isCurrentMonth = year === today.getFullYear() && month === today.getMonth() + 1;
+  const pendingAmount = pending.data?.filter((item) => item.contributor_id === user?.user_id).reduce((sum, item) => sum + Number(item.amount), 0);
   const active = area === "family" ? family : personal;
 
   return (
@@ -60,7 +69,7 @@ export default function Home() {
       ) : (
         <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={active.isRefetching} onRefresh={() => { void active.refetch(); }} tintColor={colors.brandPrimary} />}>
           <Text style={styles.sectionTitle}>{area === "family" ? "Orçamento da Família" : "Meu orçamento"}</Text>
-          {area === "family" ? <FamilySummary data={family.data!} /> : <PersonalSummaryCard data={personal.data as PersonalSummary} />}
+          {area === "family" ? <FamilySummary data={family.data!} /> : <PersonalSummaryCard data={personal.data as PersonalSummary} pendingAmount={isCurrentMonth ? pendingAmount : undefined} />}
         </ScrollView>
       )}
     </View>
@@ -99,7 +108,7 @@ function FamilySummary({ data }: { data: FamilyFinancialSummary }) {
   </>;
 }
 
-function PersonalSummaryCard({ data }: { data: PersonalSummary }) {
+function PersonalSummaryCard({ data, pendingAmount }: { data: PersonalSummary; pendingAmount?: number }) {
   const styles = useStyles();
   const personalExpenses = data.personal_expenses ?? ((data.expenses ?? 0) - (data.family_paid_expenses ?? 0));
   const totalOut = data.total_outflows ?? ((data.expenses ?? (personalExpenses + data.family_paid_expenses)) + (data.cash_transfers_out ?? 0));
@@ -114,6 +123,7 @@ function PersonalSummaryCard({ data }: { data: PersonalSummary }) {
       <Text style={styles.breakdownTitle}>Despesas pessoais</Text><Text style={styles.breakdownValue}>{brl(personalExpenses)}</Text>
       <Text style={styles.breakdownTitle}>Despesas da casa pagas por você</Text><Text style={styles.breakdownValue}>{brl(data.family_paid_expenses)}</Text>
       <Text style={styles.breakdownTitle}>Transferências para o caixa familiar</Text><Text style={styles.breakdownValue}>{brl(data.cash_transfers_out ?? 0)}</Text>
+      {pendingAmount !== undefined ? <><Text style={styles.breakdownTitle}>Aguardando confirmação</Text><Text style={styles.breakdownValue}>{brl(pendingAmount)}</Text><Text style={styles.breakdownTitle}>Saldo projetado após confirmação</Text><Text style={styles.breakdownValue}>{brl(data.balance - pendingAmount)}</Text></> : null}
     </View>
   </View>;
 }

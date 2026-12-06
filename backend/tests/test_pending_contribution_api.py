@@ -33,6 +33,20 @@ def test_direct_receipt_rejects_nonmanager_before_rpc(monkeypatch):
     assert exc.value.status_code == 403
 
 
+def test_notification_mark_read_scopes_to_recipient_and_family(monkeypatch):
+    async def scope(_user): return "family-fake", "user-fake", {}
+    calls = []
+    class Events:
+        async def update_one(self, filters, update):
+            calls.append((filters, update))
+            return SimpleNamespace(matched_count=1)
+    monkeypatch.setattr(server, "require_family_membership_scope", scope)
+    monkeypatch.setattr(server, "db", SimpleNamespace(contribution_events=Events()))
+    event_id = str(uuid4())
+    assert asyncio.run(server.read_contribution_notification(event_id, {})) == {"ok": True}
+    assert calls[0][0] == {"event_id": event_id, "family_id": "family-fake", "recipient_id": "user-fake"}
+
+
 def test_rejection_requires_reason_and_decision_passes_actor(monkeypatch):
     async def manager(_user):
         return "family-fake", "manager-fake", {}

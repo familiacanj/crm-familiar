@@ -32,6 +32,7 @@ commit;
 cleanup = """
 begin;
 set local session_replication_role=replica;
+delete from public.contribution_audit where family_id='qa_concurrency';
 delete from public.contribution_events where family_id='qa_concurrency';
 delete from public.pending_family_contributions where family_id='qa_concurrency';
 delete from public.personal_family_transfers where family_id='qa_concurrency';

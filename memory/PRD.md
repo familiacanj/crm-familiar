@@ -325,3 +325,5 @@ Protecao local adicional revalida periodos ao final da transacao, com teste de v
 Base de contribuicoes pendentes em desenvolvimento no banco local; nao integrada a API ou interface nem homologada integralmente. Regras aprovadas permanecem exigidas antes de qualquer publicacao.
 
 As contribuicoes pendentes estao integradas localmente a API e telas em desenvolvimento. A homologacao completa, os caminhos legados, a auditoria e o fechamento integral ainda estao pendentes; nenhuma publicacao foi realizada.
+
+Implementacao local parcial registra decisoes e notificacoes de contribuicoes. Homologacao por usuarios ficticios, revisao completa dos caminhos de credito e fechamento integral permanecem pendentes.

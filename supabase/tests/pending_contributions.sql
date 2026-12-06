@@ -59,6 +59,10 @@ begin
   v := public.request_family_contribution('qa_pending_family','qa_pending_member',40,'2020-01-01','QA match','qa_match');
   v2 := public.record_direct_family_contribution('qa_pending_family','qa_pending_owner','qa_pending_member',40,'QA match','other-key',v.contribution_id);
   if v2.contribution_id <> v.contribution_id or v2.status <> 'confirmed' then raise exception 'pending match failed'; end if;
+  select count(*) into n from public.contribution_audit where family_id='qa_pending_family' and actor_id='qa_pending_owner';
+  if n <> 4 then raise exception 'decision audit missing or duplicated: %',n; end if;
+  select count(*) into n from public.contribution_events where family_id='qa_pending_family' and recipient_id='qa_pending_member' and event_type in ('confirmed','rejected');
+  if n <> 4 then raise exception 'decision notification missing or duplicated: %',n; end if;
 end $$;
 set constraints all immediate;
 rollback;

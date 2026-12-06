@@ -233,6 +233,8 @@ class SupabaseDB:
             "personal_income_transactions",
             "personal_family_transfers",
             "pending_family_contributions",
+            "contribution_events",
+            "contribution_audit",
             "family_minor_guardians",
             "family_report_access_audit",
             "user_report_passwords",

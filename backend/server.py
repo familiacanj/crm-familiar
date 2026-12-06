@@ -2062,6 +2062,33 @@ async def list_pending_contributions(user: dict = Depends(get_user)):
     return await db.pending_family_contributions.find(filters, NOID).sort("created_at", 1).to_list(5000)
 
 
+@api_router.get("/family/contributions/notifications")
+async def list_contribution_notifications(user: dict = Depends(get_user)):
+    family_id, user_id, _ = await require_family_membership_scope(user)
+    return await db.contribution_events.find({"family_id": family_id, "recipient_id": user_id}, NOID).sort("created_at", -1).to_list(500)
+
+
+@api_router.post("/family/contributions/notifications/{event_id}/read")
+async def read_contribution_notification(event_id: str, user: dict = Depends(get_user)):
+    family_id, user_id, _ = await require_family_membership_scope(user)
+    try:
+        uuid.UUID(event_id)
+    except ValueError:
+        raise HTTPException(400, "Notificação inválida.")
+    result = await db.contribution_events.update_one(
+        {"event_id": event_id, "family_id": family_id, "recipient_id": user_id}, {"$set": {"read_at": now()}}
+    )
+    if not result.matched_count:
+        raise HTTPException(404, "Notificação não encontrada.")
+    return {"ok": True}
+
+
+@api_router.get("/family/contributions/audit")
+async def list_contribution_audit(user: dict = Depends(get_user)):
+    family_id, _, _ = await require_family_manager_scope(user)
+    return await db.contribution_audit.find({"family_id": family_id}, NOID).sort("created_at", -1).to_list(500)
+
+
 @api_router.post("/family/contributions/{contribution_id}/decision")
 async def decide_contribution(contribution_id: str, body: ContributionDecisionIn, user: dict = Depends(get_user)):
     family_id, user_id, _ = await require_family_manager_scope(user)

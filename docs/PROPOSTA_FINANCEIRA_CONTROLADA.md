@@ -85,6 +85,10 @@ Validar saldo transportado, relatórios anual pessoal e familiar e exportações
 
 As seis decisões foram aprovadas: pendências separadas e saldo projetado; prevenção de duplicidade; nenhuma edição ou estorno de contribuição confirmada nesta etapa; correções pendentes expiram no fechamento enquanto transferências pendentes permanecem abertas e são efetivadas no mês corrente; proteção da parcela pessoal mista; auditoria e notificação obrigatórias. Central de notificações, comunicados por superadministrador e gestores familiares e avisos de vencimento também foram autorizados. Implementação e homologação permanecem em andamento.
 
+### Atualização local — 07/12/2026
+
+Foi implementada uma primeira camada de edição/exclusão de entradas e despesas pessoais no mês aberto. Despesas mistas sincronizam o vínculo familiar atomicamente; movimentações com pedido de reembolso associado são protegidas contra edição e exclusão; transferência e contribuição confirmadas não entram no fluxo operacional. Cada alteração grava valores anteriores/posteriores, e o titular consulta sua própria trilha sem receber metadados de idempotência. A exclusão exige confirmação na interface. Validação local passou em duas bases fictícias com rollback e nos testes de API. A etapa não está homologada por navegador autenticado e não está liberada para produção.
+
 ## Estado da implementação em 06/12/2026
 
 A regra aprovada continua sendo a referência. O bloqueio de saída inversa e de pagamento de reembolso possui proteção parcial local na API e gatilhos testados em Supabase de homologação. Não há ainda fluxo de contribuição pendente implementado, fechamento completo, preservação de recorrências ou matriz de permissões concluída. As migrações parciais não devem ser publicadas isoladamente.

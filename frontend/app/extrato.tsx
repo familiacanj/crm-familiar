@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -20,6 +20,15 @@ type StatementItem = {
   family_amount?: number;
 };
 type StatementPage = { year: number; month: number; items: StatementItem[]; next_offset: number | null };
+type AuditItem = {
+  audit_id: string;
+  transaction_kind: "income" | "expense";
+  action: "updated" | "deleted";
+  created_at: string;
+  before_data: Record<string, string | number> | null;
+  after_data: Record<string, string | number> | null;
+};
+type AuditPage = { items: AuditItem[]; next_offset: number | null };
 const PAGE_SIZE = 50;
 
 function label(kind: string, status: StatementItem["status"]): string {
@@ -55,6 +64,11 @@ export default function Statement() {
     getNextPageParam: (lastPage) => lastPage.next_offset ?? undefined,
   });
   const items = statement.data?.pages.flatMap((page) => page.items) ?? [];
+  const audit = useQuery({
+    queryKey: ["personal-transaction-audit"],
+    queryFn: () => api<AuditPage>("/personal/audit?limit=10"),
+    enabled: !familyScope,
+  });
 
   return <View style={[styles.root, { paddingTop: insets.top + 12 }]} testID="financial-statement-screen">
     <View style={styles.header}>
@@ -78,11 +92,23 @@ export default function Statement() {
               {item.status === "pending" ? <Text style={styles.pending}>Este valor ainda não compõe os saldos efetivados.</Text> : null}
               {item.kind === "expense" && (item.personal_amount !== undefined || item.family_amount !== undefined) ?
                 <Text style={styles.meta}>Pessoal {brl(item.personal_amount ?? 0)} · Família {brl(item.family_amount ?? 0)}</Text> : null}
+              {!familyScope && item.status === "confirmed" && (item.kind === "income" || item.kind === "expense") ?
+                <BigButton testID={`statement-edit-${item.id}`} title="Editar ou excluir" icon="pencil" variant="ghost" onPress={() => router.push(`../editar-lancamento?kind=${item.kind}&id=${encodeURIComponent(item.id)}`)} /> : null}
             </View>
             <Text style={[styles.amount, item.status === "pending" && styles.pendingAmount]}>{brl(item.amount)}</Text>
           </View>)}
           {statement.hasNextPage ? <BigButton testID="statement-load-more" title="Carregar mais" icon="chevron-down" variant="secondary" loading={statement.isFetchingNextPage} onPress={() => void statement.fetchNextPage()} /> : null}
         </View>}
+      {!familyScope ? <View style={styles.audit} testID="statement-audit">
+        <Text style={styles.auditTitle}>Alterações recentes</Text>
+        {audit.isLoading ? <Loading text="Carregando auditoria..." /> : audit.isError ?
+          <Text style={styles.meta}>Não foi possível carregar o histórico de alterações.</Text> :
+          audit.data?.items.length ? audit.data.items.map((entry) => <View key={entry.audit_id} style={styles.auditRow} testID={`audit-${entry.audit_id}`}>
+            <Text style={styles.description}>{entry.action === "updated" ? "Lançamento editado" : "Lançamento excluído"}</Text>
+            <Text style={styles.meta}>{entry.transaction_kind === "income" ? "Entrada" : "Despesa"} · {new Date(entry.created_at).toLocaleString("pt-BR")}</Text>
+            {entry.before_data?.description ? <Text style={styles.meta}>{entry.before_data.description}</Text> : null}
+          </View>) : <Text style={styles.meta}>Nenhuma alteração registrada.</Text>}
+      </View> : null}
       <BigButton testID="statement-return" title="Voltar" icon="arrow-left" variant="ghost" onPress={() => router.back()} />
     </ScrollView>
   </View>;
@@ -96,6 +122,9 @@ const useStyles = makeStyles((c) => ({
   content: { paddingHorizontal: 16, gap: 12 },
   switchRow: { gap: 8 },
   list: { gap: 8 },
+  audit: { gap: 8, paddingTop: 14 },
+  auditTitle: { fontFamily: FONT.bold, fontSize: 18, color: c.onSurface },
+  auditRow: { gap: 3, borderBottomWidth: 1, borderBottomColor: c.border, paddingVertical: 10 },
   row: { flexDirection: "row", alignItems: "flex-start", gap: 10, borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary, padding: 14 },
   rowMain: { flex: 1, gap: 4 },
   description: { fontFamily: FONT.bold, fontSize: 16, color: c.onSurface },

@@ -19,6 +19,9 @@ const simplifiedMigration = read("../supabase/migrations/20261117190000_simplifi
 const integrationMigration = read("../supabase/migrations/20261117215000_financial_integration_balance_privacy.sql");
 const datePicker = read("src/components/date-picker-field.tsx");
 const familyBudgetAdmin = read("app/family-budget-admin.tsx");
+const statement = read("app/extrato.tsx");
+const transactionEditor = read("app/editar-lancamento.tsx");
+const transactionMigration = read("../supabase/migrations/20261207133229_personal_transaction_operations_audit.sql");
 
 assert.match(home, /Finanças da Família/);
 assert.match(home, /Minhas Finanças/);
@@ -101,6 +104,18 @@ assert.match(api, /load_family_budget_actuals/);
 assert.match(api, /actual_expenses/);
 assert.match(api, /family_budget_actuals/);
 assert.match(api, /@api_router\.post\("\/family\/reimbursements\/paid"\)/);
+assert.match(api, /@api_router\.get\("\/personal\/statement\//);
+assert.match(api, /@api_router\.get\("\/family\/statement\//);
+assert.match(api, /@api_router\.get\("\/personal\/audit"\)/);
+assert.match(api, /@api_router\.put\("\/personal\/transactions\//);
+assert.match(api, /@api_router\.delete\("\/personal\/transactions\//);
+assert.match(statement, /statement-edit-/);
+assert.match(statement, /statement-audit/);
+assert.match(statement, /\/personal\/audit\?limit=10/);
+assert.match(transactionEditor, /transaction-delete-confirmation/);
+assert.match(transactionEditor, /\/personal\/transactions\/\$\{transaction\.kind\}/);
+assert.match(transactionMigration, /personal_expense_has_reimbursement_history/);
+assert.match(transactionMigration, /REVOKE ALL ON FUNCTION public\.operate_personal_financial_transaction/i);
 assert.doesNotMatch(personal, /personal-entry-form|expense-scope-|account-save/);
 assert.doesNotMatch(personal, /family-reimbursement-toggle|reimbursement_requested/);
 assert.match(api, /idempotency_key/);

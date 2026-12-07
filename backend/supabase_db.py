@@ -122,6 +122,7 @@ class SupabaseQuery:
         self.filters = filters
         self.projection = projection
         self.sorts: list[tuple[str, int]] = []
+        self.offset = 0
 
     def sort(self, field_or_pairs: str | Iterable[tuple[str, int]], direction: int = 1) -> "SupabaseQuery":
         if isinstance(field_or_pairs, str):
@@ -130,8 +131,12 @@ class SupabaseQuery:
             self.sorts = list(field_or_pairs)
         return self
 
+    def skip(self, offset: int) -> "SupabaseQuery":
+        self.offset = max(0, int(offset))
+        return self
+
     async def to_list(self, limit: int = 1000) -> list[dict[str, Any]]:
-        return await self.db._select(self.table, self.filters, self.projection, self.sorts, limit)
+        return await self.db._select(self.table, self.filters, self.projection, self.sorts, limit, self.offset)
 
     def __aiter__(self):
         return self._iterate()
@@ -235,6 +240,7 @@ class SupabaseDB:
             "pending_family_contributions",
             "contribution_events",
             "contribution_audit",
+            "personal_transaction_audit",
             "family_minor_guardians",
             "family_report_access_audit",
             "user_report_passwords",

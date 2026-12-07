@@ -266,6 +266,24 @@ class PersonalIncomeIn(BaseModel):
         return normalized
 
 
+class PersonalTransactionUpdateIn(BaseModel):
+    description: str = Field(min_length=1, max_length=240)
+    occurred_on: date
+    amount: float = Field(gt=0, le=1_000_000_000)
+    category_id: Optional[str] = None
+    scope: Literal["personal", "family", "mixed"] = "personal"
+    personal_amount: Optional[float] = Field(default=None, ge=0, le=1_000_000_000)
+    family_amount: Optional[float] = Field(default=None, ge=0, le=1_000_000_000)
+
+    @field_validator("description")
+    @classmethod
+    def normalize_transaction_description(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Informe a descrição do lançamento.")
+        return normalized
+
+
 class ReportPasswordIn(BaseModel):
     password: str = Field(min_length=8, max_length=128)
 
@@ -1698,6 +1716,100 @@ async def add_personal_income(body: PersonalIncomeIn, user: dict = Depends(get_u
     if not rows:
         raise HTTPException(503, "Não foi possível salvar a entrada.")
     return rows[0]
+
+
+async def validate_income_category(family_id: str, category_id: Optional[str]) -> None:
+    if category_id is None:
+        return
+    category = await db.categories.find_one({"family_id": family_id, "category_id": category_id}, {"kind": 1})
+    if not category or category.get("kind") != "income_extra":
+        raise HTTPException(400, "Selecione uma categoria de receita desta família.")
+
+
+@api_router.get("/personal/transactions/{kind}/{transaction_id}")
+async def get_personal_transaction(kind: Literal["income", "expense"], transaction_id: str,
+                                   user: dict = Depends(get_user)):
+    family_id, user_id = await require_personal_scope(user)
+    table = db.personal_income_transactions if kind == "income" else db.personal_expense_transactions
+    row = await table.find_one({"transaction_id": transaction_id, "family_id": family_id,
+                                "owner_user_id": user_id}, NOID)
+    if not row:
+        raise HTTPException(404, "Lançamento não encontrado.")
+    fields = ["transaction_id", "occurred_on", "description", "category_id"]
+    fields += ["amount"] if kind == "income" else ["scope", "total_amount", "personal_amount", "family_amount"]
+    return {"kind": kind, **{field: row.get(field) for field in fields}}
+
+
+@api_router.put("/personal/transactions/{kind}/{transaction_id}")
+async def update_personal_transaction(kind: Literal["income", "expense"], transaction_id: str,
+                                     body: PersonalTransactionUpdateIn, user: dict = Depends(get_user)):
+    family_id, user_id = await require_personal_scope(user)
+    require_open_period(body.occurred_on.year, body.occurred_on.month)
+    if kind == "expense":
+        personal_amount = body.personal_amount
+        family_amount = body.family_amount
+        if personal_amount is None or family_amount is None:
+            if body.scope == "personal": personal_amount, family_amount = body.amount, 0
+            elif body.scope == "family": personal_amount, family_amount = 0, body.amount
+            else: raise HTTPException(400, "Informe separadamente as partes pessoal e familiar.")
+        if round(personal_amount + family_amount, 2) != round(body.amount, 2):
+            raise HTTPException(400, "As partes pessoal e familiar precisam somar o valor total.")
+        if body.scope == "personal" and (personal_amount != body.amount or family_amount != 0):
+            raise HTTPException(400, "A despesa pessoal deve ficar integralmente no orçamento pessoal.")
+        if body.scope == "family" and (family_amount != body.amount or personal_amount != 0):
+            raise HTTPException(400, "A despesa familiar deve ficar integralmente no orçamento da família.")
+        if body.scope == "mixed" and (personal_amount <= 0 or family_amount <= 0):
+            raise HTTPException(400, "Informe uma parte positiva para cada orçamento.")
+        await validate_expense_category(family_id, body.category_id)
+    else:
+        personal_amount, family_amount = None, None
+        await validate_income_category(family_id, body.category_id)
+    rows = await db.rpc("operate_personal_financial_transaction", {
+        "p_action": "update", "p_family_id": family_id, "p_owner_user_id": user_id,
+        "p_actor_user_id": user_id, "p_transaction_id": transaction_id, "p_kind": kind,
+        "p_description": body.description, "p_occurred_on": body.occurred_on.isoformat(),
+        "p_amount": body.amount, "p_scope": body.scope if kind == "expense" else None,
+        "p_personal_amount": personal_amount, "p_family_amount": family_amount,
+        "p_category_id": body.category_id,
+    })
+    if not rows: raise HTTPException(503, "Não foi possível atualizar o lançamento.")
+    return rows[0]
+
+
+@api_router.delete("/personal/transactions/{kind}/{transaction_id}")
+async def delete_personal_transaction(kind: Literal["income", "expense"], transaction_id: str,
+                                     user: dict = Depends(get_user)):
+    family_id, user_id = await require_personal_scope(user)
+    rows = await db.rpc("operate_personal_financial_transaction", {
+        "p_action": "delete", "p_family_id": family_id, "p_owner_user_id": user_id,
+        "p_actor_user_id": user_id, "p_transaction_id": transaction_id, "p_kind": kind,
+    })
+    if not rows: raise HTTPException(503, "Não foi possível excluir o lançamento.")
+    return rows[0]
+
+
+@api_router.get("/personal/audit")
+async def personal_transaction_audit(offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100),
+                                    user: dict = Depends(get_user)):
+    family_id, user_id = await require_personal_scope(user)
+    query = db.personal_transaction_audit.find({"family_id": family_id, "owner_user_id": user_id})
+    rows = await query.sort("created_at", -1).skip(offset).to_list(limit + 1)
+
+    def public_snapshot(snapshot):
+        if not isinstance(snapshot, dict):
+            return None
+        allowed = ("description", "occurred_on", "amount") if snapshot.get("scope") is None else (
+            "description", "occurred_on", "total_amount", "personal_amount", "family_amount", "scope")
+        return {key: snapshot[key] for key in allowed if key in snapshot}
+
+    has_more = len(rows) > limit
+    items = [{
+        "audit_id": row["audit_id"], "transaction_kind": row["transaction_kind"],
+        "action": row["action"], "created_at": row["created_at"],
+        "before_data": public_snapshot(row.get("before_data")),
+        "after_data": public_snapshot(row.get("after_data")),
+    } for row in rows[:limit]]
+    return {"items": items, "next_offset": offset + limit if has_more else None}
 
 
 @api_router.get("/personal/year/{year}")

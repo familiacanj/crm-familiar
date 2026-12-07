@@ -90,6 +90,7 @@ function Gate() {
         <Stack.Screen name="minor-guardians" />
         <Stack.Screen name="notificacoes" />
         <Stack.Screen name="extrato" />
+        <Stack.Screen name="editar-lancamento" />
       </Stack.Protected>
       {/* Keep the invite route deep-linkable without making it the default root route. */}
       <Stack.Screen name="invite" />

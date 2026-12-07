@@ -1,7 +1,7 @@
 # CRM Familiar — Documento de Requisitos do Produto
 
-**Versão:** 2.1
-**Atualizado em:** 17 de novembro de 2026
+**Versão:** 2.2
+**Atualizado em:** 7 de dezembro de 2026
 **Base:** PRD v1.0, de 28/10/2026, preservado em [`docs/archive/PRD_CRM_Familiar_v1.0.docx`](../docs/archive/PRD_CRM_Familiar_v1.0.docx), e decisões de produto aprovadas posteriormente.
 
 Este documento descreve requisitos e o estado conhecido do produto. A presença de um requisito não prova que ele esteja implementado ou homologado. Consulte `docs/HANDOFF.md` para o histórico técnico, commits, evidências e pendências operacionais. As páginas atuais de Política de Privacidade e Termos de Uso são preliminares, não documentos jurídicos finais.
@@ -342,3 +342,9 @@ Restricoes locais protegem alguns registros financeiros contra cascatas. Saida d
 ## Versão 3.0 — 06/12/2026 — estado de implementação local
 
 Continuidade em `codex/crm-integrated-review`: planejamento recorrente consulta snapshots históricos; RLS de planejamento pessoal exige vínculo à família; extratos mensais pessoal/familiar foram ligados à API e à UI; eventos de contribuição foram reunidos na Central de Notificações. Migrações e testes SQL rodados somente nos dois bancos Docker isolados. Backend isolado (104 testes), TypeScript, ESLint e build PWA passaram. A suíte de integração remota não foi homologada; não publicar até completar fechamento, E2E autenticado permitido, auditoria operacional e demais funcionalidades pendentes.
+
+## Implementação local — operações e auditoria de lançamentos (07/12/2026)
+
+O extrato pessoal agora permite abrir uma entrada ou despesa confirmada e editar ou excluir o lançamento do mês aberto. O backend deriva o titular/família da sessão e usa uma RPC de serviço protegida no banco. O banco valida os valores e categorias, sincroniza parcelas familiares de despesas mistas atomicamente, bloqueia operações em períodos fechados e impede mudar/apagar despesa com histórico de reembolso. Cada operação registra fotografia anterior/posterior em tabela sem escrita pública; a API mostra somente os campos necessários ao próprio titular. Contribuições confirmadas continuam imutáveis.
+
+Testes SQL e API passaram nas duas stacks Supabase locais com dados fictícios e rollback. 109 testes backend isolados, seis scripts frontend, TypeScript, ESLint direcionado e exportação web/PWA passaram. Três módulos legados que acessam preview externo foram excluídos. A homologação autenticada segue bloqueada pela política automática do ambiente, e a instalação limpa integral após a última migração ainda requer validação. Não houve alteração de produção, push ou publicação.

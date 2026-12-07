@@ -16,6 +16,12 @@ Referência: branch `codex/crm-integrated-review`. Não publicar, executar migra
 
 O HANDOFF registra evidências e ponto de continuidade. Testes parciais não representam conclusão ou autorização para publicação.
 
+## Atualização — 07/12/2026
+
+- Extratos e correções: concluída a primeira camada de operação de entradas/despesas pessoais, com sincronização atômica de despesas mistas, proteção de mês fechado, bloqueio de histórico de reembolso e auditoria antes/depois. Titular visualiza suas alterações recentes. Testes SQL e de API passaram em duas stacks locais.
+- Migrações e testes: a migração foi aplicada às duas bases Docker já existentes; a base E de validação foi atualizada incrementalmente, não criada vazia neste checkpoint. Backend `109 passed` (três módulos externos excluídos), seis scripts frontend, TypeScript, ESLint e build web/PWA passaram.
+- Ainda pendentes: fechamento mensal completo e teste concorrente/virada de mês, homologação autenticada no navegador/PWA, solicitações/aprovações, comunicados e vencimentos, revisão final de relatórios/exportação, revisão integral de privilégios e instalação limpa reproduzível após todas as migrações.
+
 
 ## Atualização de execução local — 06/12/2026
 

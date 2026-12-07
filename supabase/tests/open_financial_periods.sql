@@ -11,7 +11,7 @@ values ('qa_open_income','qa_open_family','qa_open_user',(now() at time zone 'Am
 insert into public.personal_expense_transactions(transaction_id,family_id,owner_user_id,scope,description,occurred_on,total_amount,personal_amount,family_amount,idempotency_key)
 values ('qa_open_expense','qa_open_family','qa_open_user','personal','QA',(now() at time zone 'America/Sao_Paulo')::date,10,10,0,'qa_open_expense');
 insert into public.family_financial_movements(movement_id,family_id,created_by_user_id,kind,amount,occurred_on,description,idempotency_key)
-values ('qa_open_movement','qa_open_family','qa_open_user','cash_contribution',10,(now() at time zone 'America/Sao_Paulo')::date,'QA','qa_open_movement');
+values ('qa_open_movement','qa_open_family','qa_open_user','direct_family_expense',10,(now() at time zone 'America/Sao_Paulo')::date,'QA','qa_open_movement');
 insert into public.personal_family_transfers(transfer_id,family_id,owner_user_id,direction,amount,occurred_on,description,family_movement_id,idempotency_key)
 values ('qa_open_transfer','qa_open_family','qa_open_user','personal_to_family',10,(now() at time zone 'America/Sao_Paulo')::date,'QA','qa_open_movement','qa_open_transfer');
 insert into public.personal_financial_entries(item_id,family_id,owner_user_id,year,month,value)

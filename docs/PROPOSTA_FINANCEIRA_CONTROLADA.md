@@ -102,3 +102,5 @@ Integracao local em andamento: envio gera pendencia; gestores podem confirmar, r
 Foi adicionada localmente auditoria de decisoes e leitura de notificacoes de contribuicao. Solicitação, ator da entrega direta, cobertura financeira integral e homologacao visual continuam pendentes; nao considerar a funcionalidade concluida.
 
 RPC antiga de transferencia imediata foi restrita no Supabase local; a confirmacao usa funcao privilegiada com verificacao de gestor. Testes basicos e concorrencia passaram, mas revisao de todas as escritas diretas e homologacao autenticada ainda estao pendentes.
+
+Protecao local exige vinculo confirmado para novos creditos familiares, com testes SQL e concorrencia. Protecao contra todas as escritas privilegiadas e homologacao integrada permanecem pendentes.

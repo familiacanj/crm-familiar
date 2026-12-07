@@ -329,3 +329,5 @@ As contribuicoes pendentes estao integradas localmente a API e telas em desenvol
 Implementacao local parcial registra decisoes e notificacoes de contribuicoes. Homologacao por usuarios ficticios, revisao completa dos caminhos de credito e fechamento integral permanecem pendentes.
 
 No desenvolvimento local, o acesso direto a RPC antiga de transferencia foi revogado para o papel da API. Revisao completa de permissoes e homologacao autenticada permanecem pendentes.
+
+O banco local passou a exigir vinculo de contribuicao confirmada para novos creditos familiares. A revisao de outros acessos privilegiados e homologacao completa ainda estao pendentes.

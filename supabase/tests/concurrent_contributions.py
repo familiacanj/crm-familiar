@@ -1,9 +1,10 @@
 """Exercise two real sessions on the local Supabase only, with disposable fixtures."""
 import concurrent.futures
 import subprocess
+import sys
 import time
 
-CONTAINER = "supabase_db_crm-local-homologation"
+CONTAINER = sys.argv[1] if len(sys.argv) > 1 else "supabase_db_crm-local-homologation"
 CID = "00000000-0000-4000-8000-000000009999"
 
 

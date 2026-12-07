@@ -733,3 +733,17 @@ Docker autorizado e engine 29.10.1 confirmado. Preparada pasta isolada C:\crm-lo
 - Armazenamento após os testes: C: 7,07 GB livres e E: 72,84 GB livres. Docker Desktop reiniciado sem excluir imagens, volumes ou arquivos.
 
 - Teste concorrente adicional `concurrent_family_expense_correction.py`: em cada base local, duas sessões tentaram aprovar e recusar o mesmo pedido ao mesmo tempo. A primeira decisão prevaleceu; a segunda recebeu `already_decided`; ocorreu uma única alteração de divisão, uma auditoria de decisão e um evento. O teste removeu somente suas fixtures sintéticas.
+
+## 2026-12-07 — Instalação limpa das migrações
+
+- Instalada a CLI oficial Supabase `3.5.0` em `E:\crm-supabase-cli` (fora do repositório) e criada uma terceira stack descartável `crm-clean-migration-validation`, com portas próprias `56321–56329`. A CLI foi usada somente para operações locais, sem login ou vínculo remoto.
+- As 51 migrações foram aplicadas numa base recém-recriada pela CLI (`supabase db reset --no-seed`). O primeiro intento revelou que `202611140001_platform_superadmin.sql` exige uma identidade real autorizada de produção. Para manter a instalação exclusivamente fictícia, a cópia dessa migration na pasta externa `E:\crm-clean-migration-validation` usa um usuário Auth de teste inserido pela cópia local da primeira migration; o repositório e a migração original não foram alterados. Isso valida o schema/ordem completa com override local apenas para o bootstrap de identidade.
+- Todas as 17 suites SQL com rollback passaram na stack recém-criada; as duas corridas do fechamento, a concorrência de confirmação de contribuições e a corrida aprovação/recusa da correção também passaram nessa base. Verificações do ledger confirmaram 51 versões registradas; o usuário superadmin presente é o fictício de QA.
+- O ambiente novo permanece ativo em portas isoladas, sem substituir os bancos `crm-local-homologation` e `crm-clean-validation`. C: 7,11 GB livres; E: 72,53 GB livres ao final dessa medição.
+- Homologação funcional autenticada no navegador/PWA ainda não foi executada devido ao bloqueio de segurança anteriormente relatado. Não houve criação de contas por API privilegiada, uso de dados reais, push ou publicação.
+
+## 2026-12-07 — Revisão de exportações financeiras
+
+- Foram acrescentados três testes de regressão que geram e reabrem a planilha pessoal, geram a planilha familiar e conferem o HTML de impressão/PDF. A planilha pessoal usa filtros da família e do titular; a familiar não contém descrições de compras pessoais; os nomes da família e categorias são escapados no HTML. Os três passaram localmente.
+- `python -m pytest -q tests --ignore=tests/test_budget_api.py --ignore=tests/test_bills_feature.py --ignore=tests/test_new_features.py` agora cobre 128 testes, sem os três módulos legados que enviam chamadas/escritas ao preview externo.
+- A conferência automatizada não substitui a inspeção visual responsiva no PWA autenticado, que continua bloqueada pelo mesmo controle de segurança registrado.

@@ -142,3 +142,7 @@ Privacidade: a fila administrativa recebe somente a parcela familiar anterior/no
 Testes locais aprovados: 125 backend; sete scripts frontend; TypeScript, ESLint focal, build web/PWA, 17 arquivos SQL em duas stacks locais e concorrência PostgreSQL real de fechamento/confirmacão. Homologação visual autenticada e instalação limpa completa ainda não foram obtidas. Nenhuma publicação ou escrita em produção.
 
 Também foram testadas decisões concorrentes em duas conexões reais do PostgreSQL local. Uma aprovação prevaleceu e a recusa simultânea foi rejeitada como decisão duplicada; os totais mantiveram a soma original e nenhum evento/auditoria de decisão duplicado foi criado.
+
+A reprodução limpa do banco foi validada em uma terceira stack Docker local: 51 migrações, 17 suites SQL e corridas reais de fechamento/contribuições/correções. A migration de superadministrador foi usada em cópia externa somente com identidade fictícia para que nenhum dado/usuário real fosse introduzido. As duas bases anteriores foram preservadas. Homologação autenticada pelo navegador/PWA segue pendente por bloqueio automático de segurança.
+
+As exportações anuais existentes receberam três testes automatizados: duas planilhas Excel são geradas e reabertas, e o HTML de impressão é checado contra vazamento de descrição pessoal e injeção de conteúdo. Os testes passaram. Isso valida formato/escopo dos arquivos e não substitui revisão visual das páginas em viewport autenticado.

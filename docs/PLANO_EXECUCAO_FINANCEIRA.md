@@ -4,15 +4,15 @@ Referência: branch `codex/crm-integrated-review`. Não publicar, executar migra
 
 | Etapa | Estado | Dependências e critérios de conclusão |
 | --- | --- | --- |
-| Fechamento mensal | Implementado e testado localmente | Locks reais, snapshots, recorrências, virada simulada e proteção contra cascatas passaram; homologação autenticada e instalação limpa integral ainda pendem. |
-| Permissões e privacidade | Parcial | Testar leitura e escrita com todos os perfis, famílias e responsáveis, pela API e pelo banco. |
-| Contribuições | Parcial | Pendência, decisão, recebimento direto, saldos, idempotência, auditoria e notificações completos; testar concorrência e jornadas autenticadas. |
+| Fechamento mensal | Implementado e testado localmente | Locks reais, snapshots, recorrências, virada simulada, instalação limpa e proteção contra cascatas passaram; homologação autenticada ainda pende. |
+| Permissões e privacidade | Matriz SQL/API local aprovada; jornada autenticada pendente | Testar leitura e escrita com todos os perfis, famílias e responsáveis também pelo PWA autenticado. |
+| Contribuições | Fluxo local implementado; jornada autenticada pendente | Pendência, decisão, recebimento direto, saldos, idempotência, auditoria, notificações e concorrência validados localmente; testar PWA autenticado. |
 | Extratos e correções | Implementado localmente | Extratos pessoal/familiar, edição/exclusão auditadas e sincronização mista atômica passaram em testes SQL/API; falta jornada autenticada. |
 | Solicitações e aprovações | Implementado localmente | Decisão transacional, expiração no fechamento, trilha e eventos; a corrida real aprovar/recusar passou em duas bases. Homologação autenticada ainda pendente. |
 | Auditoria e notificações | Parcial | Eventos comuns para a Central e avisos existentes; rastrear ator correto e alterações financeiras, testar destinatários e deduplicação. |
 | Comunicados e vencimentos | Implementado localmente | Comunicados globais/familiares com autorização SQL, auditoria e avisos derivados de vencimentos; falta validação autenticada no navegador. |
-| Relatórios, exportação e responsividade | Pendente | Cálculos e histórico estabilizados; testar resultados e telas. |
-| Instalação limpa e homologação integrada | Pendente | Reproduzir todas as migrações, executar regressão e validar navegador e PWA com identidades fictícias. |
+| Relatórios, exportação e responsividade | Exportações testadas; responsividade autenticada pendente | Export Excel pessoal/familiar e HTML/PDF passam testes de escopo e privacidade; validar larguras reais no PWA autenticado. |
+| Instalação limpa e homologação integrada | Migrações limpas aprovadas; navegador/PWA pendente | 51 migrações reproduzidas em stack Docker local vazia, com identidade de superadmin fictícia no override local; testes SQL e corridas concorrentes passaram. Jornada autenticada segue bloqueada. |
 
 O HANDOFF registra evidências e ponto de continuidade. Testes parciais não representam conclusão ou autorização para publicação.
 
@@ -54,3 +54,13 @@ A API bloqueia edição e exclusão direta quando há vínculo familiar; trigger
 Duas migrações locais testadas em duas bases isoladas; 17 suites SQL por base passaram com rollback. Backend 125 testes, sete scripts frontend, TypeScript, ESLint e build PWA passaram. Testes concorrentes do fechamento passaram nas duas stacks; confirmação concorrente de contribuição passou na stack principal. Ainda pendem homologação autenticada pelo navegador/PWA e instalação integral a partir de banco realmente vazio. Sem push, deploy, produção ou dados reais.
 
 Validação concorrente adicional: duas sessões PostgreSQL tentaram aprovar e recusar simultaneamente o mesmo pedido nas duas bases isoladas. A trava do pedido serializou as decisões; só uma foi aceita, sem duplicar alteração, auditoria ou evento. A jornada autenticada no PWA permanece necessária antes de considerar a experiência homologada.
+
+## Validação de migrações em base vazia — 07/12/2026
+
+Uma terceira stack Supabase local, com portas próprias, recebeu as 51 migrações por `supabase db reset --no-seed` a partir de uma base vazia. A migração histórica de superadministrador foi executada numa cópia externa de teste usando somente identidade fictícia, pois a migration de produção exige a identidade autorizada real. O repositório permanece intacto nessa migration e não foi conectado a projeto remoto.
+
+As 17 suites SQL passaram na instalação limpa e os testes concorrentes de fechamento, confirmação de contribuição e decisão de correção passaram com sessões PostgreSQL reais. O ambiente permanece disponível, separado das duas stacks anteriores. Isso comprova a instalação estrutural local com override do bootstrap, mas não homologa login/UI nem substitui o PWA autenticado.
+
+### Revisão automatizada de exportações — 07/12/2026
+
+Três testes locais passaram para geração e leitura de Excel pessoal e familiar e para a saída HTML de impressão/PDF. Foram verificados os filtros do titular/família, a ausência de descrição privada no documento familiar e o escape de nomes no HTML. A suíte backend isolada ampliada ficou com 128 testes passando (excluídos os três módulos antigos que acessam preview externo). A responsividade real das telas autenticadas ainda depende da homologação visual no navegador/PWA.

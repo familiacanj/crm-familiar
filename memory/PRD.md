@@ -331,3 +331,5 @@ Implementacao local parcial registra decisoes e notificacoes de contribuicoes. H
 No desenvolvimento local, o acesso direto a RPC antiga de transferencia foi revogado para o papel da API. Revisao completa de permissoes e homologacao autenticada permanecem pendentes.
 
 O banco local passou a exigir vinculo de contribuicao confirmada para novos creditos familiares. A revisao de outros acessos privilegiados e homologacao completa ainda estao pendentes.
+
+Instalacao limpa isolada e testes SQL parciais foram repetidos localmente; a homologacao e as funcionalidades financeiras integrais continuam em andamento.

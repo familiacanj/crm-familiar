@@ -396,3 +396,7 @@ As 27 migrations pendentes de 06–07/12/2026 foram aplicadas ao Supabase de pro
 As 27 migrations foram aplicadas ao Supabase original, sem repetir migrations históricas nem alterar Vault. O histórico remoto está sincronizado e o dry-run está limpo. O backup manual mais recente existente (17/11/2026) foi verificado como arquivo legível, mas não restaurado; não havia backup recente, risco aceito expressamente pelo proprietário.
 
 Backend e frontend estão `Ready` em produção pela branch `main`, no commit de código `4e88170`. O backend `/health` e a rota frontend `/login` responderam HTTP 200. A tela exibe o botão de entrada Google; as configurações OAuth originais foram preservadas. A autenticação real será homologada pelo proprietário. Nenhum segredo de homologação local foi publicado.
+
+## Guia público por perfil — 07/12/2026
+
+A página pública “Conheça o CRM Familiar”, antes do login, apresenta uma escolha entre o perfil Administrador e o perfil Integrante da Família. Cada perfil tem dez passos ilustrados que explicam somente fluxos existentes no aplicativo. Os exemplos não usam dados reais, a página não consulta dados familiares e não inclui vídeo nesta etapa. O botão da entrada continua apontando para `/guia`, que oferece retorno ao login.

@@ -793,3 +793,10 @@ Docker autorizado e engine 29.10.1 confirmado. Preparada pasta isolada C:\crm-lo
 - A branch de produção usa o histórico de migration agora alinhado. Os arquivos exclusivos de staging ficaram preservados fora de `supabase/migrations`. O projeto não recebeu configuração local no bundle.
 - Espaço final observado: C: 6,88 GB livres; E: 72,53 GB livres. Nenhum container ou volume anterior foi removido.
 - Limite da homologação desta rodada: verificações de HTTP e renderização foram concluídas; login Google autenticado e jornadas com contas reais não foram executados pelo agente e ficam para a verificação do proprietário.
+
+## Guia público “Conheça o Aplicativo” — 07/12/2026
+
+- A rota pública `/guia`, ligada ao botão da tela de entrada, agora começa com a escolha de perfil: “Sou Administrador” ou “Sou Integrante da Família”.
+- Cada perfil abre um guia ilustrado de dez passos. O conteúdo cobre entrada e criação/participação da família, resumos, lançamentos, contribuições pendentes e confirmação, extratos, correções, notificações e, para administradores, fechamento mensal e relatórios.
+- Os exemplos são componentes ilustrativos com nomes e valores fictícios; a rota não consulta informações de nenhuma família. Não foram adicionados vídeo, chamadas de API, alterações financeiras, autenticação ou banco de dados. O retorno à tela de entrada foi preservado.
+- Validação local: `corepack yarn tsc --noEmit`, ESLint focado em `frontend/app/guia.tsx`, exportação web/PWA (`corepack yarn build`) e `git diff --check` passaram. A navegação pública por navegador e o deploy de produção ainda aguardam a publicação deste commit.

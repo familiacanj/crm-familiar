@@ -4,17 +4,29 @@ Referência: branch `codex/crm-integrated-review`. Não publicar, executar migra
 
 | Etapa | Estado | Dependências e critérios de conclusão |
 | --- | --- | --- |
-| Fechamento mensal | Implementado e testado localmente | Locks reais, snapshots, recorrências, virada simulada, instalação limpa e proteção contra cascatas passaram; homologação autenticada ainda pende. |
-| Permissões e privacidade | Matriz SQL/API local aprovada; jornada autenticada pendente | Testar leitura e escrita com todos os perfis, famílias e responsáveis também pelo PWA autenticado. |
-| Contribuições | Fluxo local implementado; jornada autenticada pendente | Pendência, decisão, recebimento direto, saldos, idempotência, auditoria, notificações e concorrência validados localmente; testar PWA autenticado. |
-| Extratos e correções | Implementado localmente | Extratos pessoal/familiar, edição/exclusão auditadas e sincronização mista atômica passaram em testes SQL/API; falta jornada autenticada. |
-| Solicitações e aprovações | Implementado localmente | Decisão transacional, expiração no fechamento, trilha e eventos; a corrida real aprovar/recusar passou em duas bases. Homologação autenticada ainda pendente. |
-| Auditoria e notificações | Parcial | Eventos comuns para a Central e avisos existentes; rastrear ator correto e alterações financeiras, testar destinatários e deduplicação. |
-| Comunicados e vencimentos | Implementado localmente | Comunicados globais/familiares com autorização SQL, auditoria e avisos derivados de vencimentos; falta validação autenticada no navegador. |
-| Relatórios, exportação e responsividade | Exportações testadas; responsividade autenticada pendente | Export Excel pessoal/familiar e HTML/PDF passam testes de escopo e privacidade; validar larguras reais no PWA autenticado. |
-| Instalação limpa e homologação integrada | Migrações limpas aprovadas; navegador/PWA pendente | 51 migrações reproduzidas em stack Docker local vazia, com identidade de superadmin fictícia no override local; testes SQL e corridas concorrentes passaram. Jornada autenticada segue bloqueada. |
+| Fechamento mensal | Implementado e testado localmente | Lock transacional, snapshots recorrentes, virada de mês, migrações limpas e proteções contra cascata; falta apenas homologação autenticada. |
+| Permissões e privacidade | Proteções SQL/API e testes locais aprovados; E2E autenticado pendente | RLS, privilégios financeiros, escopo familiar e privacidade pessoal verificados em fixtures locais; falta matriz visual com sessões autenticadas de cada perfil. |
+| Contribuições | Fluxo implementado e testado localmente; E2E autenticado pendente | Solicitação, confirmação/recusa, recebimento direto, saldo pendente, idempotência, auditoria, notificações e corrida concorrente passaram em SQL/API local. |
+| Extratos e correções | Implementado e testado localmente; E2E autenticado pendente | Extratos pessoais/familiares, paginação, edição/exclusão pessoal, aprovação de despesa mista e privacidade passaram em SQL/API. |
+| Solicitações e aprovações | Implementado e testado localmente; E2E autenticado pendente | Decisão transacional, expiração no fechamento, trilha, eventos e concorrência aprovar/recusar validados. |
+| Auditoria e Central de Notificações | Implementado nas operações financeiras cobertas; testes locais aprovados | Trilhas pessoais, familiares, contribuições, correções, comunicados e acesso superadmin; feed une eventos sem duplicar e tem recibos individuais. Não há push nesta etapa. |
+| Comunicados e vencimentos | Implementado e testado localmente; E2E autenticado pendente | Publicação global/familiar autorizada pelo banco, auditoria e lembretes derivados de contas em aberto com visibilidade revalidada. |
+| Relatórios e exportações | Implementado e testado localmente; inspeção visual autenticada pendente | Relatórios anuais pessoais/familiares, XLSX e HTML para impressão/PDF; escopo e privacidade cobertos por testes. |
+| Responsividade | Build PWA e rotas compilados; conferência visual autenticada pendente | Layouts responsivos existentes não foram medidos em viewport real autenticado nesta rodada. |
+| Instalação limpa e homologação integrada | Instalação local aprovada; navegador/PWA autenticado bloqueado | 51 migrações numa stack limpa com identidade fictícia de superadmin em cópia externa; SQL e corridas concorrentes passaram. |
 
 O HANDOFF registra evidências e ponto de continuidade. Testes parciais não representam conclusão ou autorização para publicação.
+
+As seções datadas abaixo registram checkpoints históricos; divergências de estado foram substituídas pelo quadro atual e pela conferência consolidada deste documento.
+
+## Conferência consolidada código × documentos — 07/12/2026
+
+- Estado considerado: branch local `codex/crm-integrated-review`, HEAD `463e5e523370ad2d5ca879dc8371c1271eb01aec`. O código e as migrações locais contêm as funcionalidades listadas acima; os registros antigos abaixo são históricos de checkpoints anteriores e não descrevem o estado atual.
+- Caminhos antigos: a API atual não oferece criação de reembolso nem saída do caixa para finanças pessoais. As rotas antigas de pagamento de reembolso retornam 403; a listagem GET e as tabelas/cálculos históricos permanecem somente para leitura e preservação dos registros anteriores. A rota de transferência imediata exige pendência e confirmação; RPCs antigas estão bloqueadas no banco. Testes `legacy_outflow_guard.sql` e `legacy_contribution_access.sql` passaram.
+- Auditoria/notificações: trilhas de operações pessoais, contribuições, correções familiares, comunicados e administração global estão ligadas às operações cobertas. A Central reúne esses eventos e lembretes sem replicar lançamentos. Não afirmar auditoria de todo acesso ou notificação push.
+- Testes repetidos nesta conferência: backend isolado `128 passed` (10 avisos de depreciação; três módulos legados que chamam preview externo excluídos); sete scripts frontend passaram; TypeScript, ESLint direcionado e build web/PWA passaram. Na stack local limpa, 17 suites SQL e três testes concorrentes PostgreSQL (fechamento, contribuição, correção) passaram.
+- Homologação: nenhuma jornada autenticada ou medição visual real de responsividade foi concluída. A revisão automática havia bloqueado a inicialização de API/contas fictícias (`blocked by policy`); não foi contornada. Não houve push, publicação, migração remota ou alteração de dados reais.
+- Espaço no momento da conferência: C: 7,20 GB livres; E: 72,53 GB livres. Docker Engine 29.10.1 ativo; as três stacks locais permanecem separadas e em execução.
 
 ## Atualização — 07/12/2026
 

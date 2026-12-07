@@ -91,7 +91,7 @@ Foi implementada uma primeira camada de edição/exclusão de entradas e despesa
 
 Também foi implementado localmente o fechamento mensal da família, com resumo agregado, proteção do banco, idempotência e serialização real entre gravações e fechamento. Só proprietário/administrador pode fechar o mês atual. Despesas pessoais puras continuam separadas; parcelas familiares ficam bloqueadas. Testes concorrentes e SQL passaram em duas stacks locais; homologação autenticada e instalação integral limpa permanecem pendentes.
 
-## Estado da implementação em 06/12/2026
+## Checkpoint histórico — Estado da implementação em 06/12/2026
 
 A regra aprovada continua sendo a referência. O bloqueio de saída inversa e de pagamento de reembolso possui proteção parcial local na API e gatilhos testados em Supabase de homologação. Não há ainda fluxo de contribuição pendente implementado, fechamento completo, preservação de recorrências ou matriz de permissões concluída. As migrações parciais não devem ser publicadas isoladamente.
 
@@ -115,7 +115,15 @@ Instalacao limpa local adicional aplicou 36 migracoes com a variante de homologa
 
 A tabela de pendencias foi protegida contra escrita direta do papel da API e recebeu auditoria de solicitacao no ambiente local. A auditoria ainda precisa identificar o administrador iniciador em entrega direta; validacao integral, notificacoes unificadas e homologacao continuam pendentes.
 
-Restricoes locais de chaves estrangeiras impedem algumas exclusoes em cascata de registros financeiros. O fluxo de desativacao e os efeitos sobre exclusao de contas ainda precisam ser implementados e homologados antes da publicacao.
+## Conferência de implementação — 07/12/2026
+
+Este checkpoint substitui os estados “em andamento” e “pendente” descritos nos registros datados de 06/12 e checkpoints anteriores; esses trechos foram mantidos como histórico. No código e no Supabase local, estão implementados os fluxos de fechamento transacional, recorrências históricas, restrições de cascata, contribuições pendentes e confirmação, extratos, operações pessoais auditadas, correção aprovada de despesas mistas, notificações internas, comunicados, avisos de vencimento e exportações anuais. As proteções financeiras e as políticas foram exercitadas com dados fictícios.
+
+A API atual não aceita novos pedidos ou pagamentos de reembolso e não permite transferir dinheiro do caixa familiar para as finanças pessoais. As rotas antigas de pagamento retornam 403 e os gatilhos/constraints locais rejeitam as gravações incompatíveis. A listagem antiga é somente leitura e as estruturas e cálculos permanecem para preservar o histórico; não são uma funcionalidade operacional disponível na interface.
+
+Verificação desta conferência: 128 testes de backend passaram (10 avisos de depreciação; três módulos legados direcionados a preview externo foram excluídos), sete scripts frontend, TypeScript, ESLint direcionado, build web/PWA, 17 suites SQL e três testes concorrentes passaram no Supabase local limpo. Estes resultados não equivalem à homologação visual e autenticada no PWA. Essa homologação permanece bloqueada por revisão automática de segurança (`blocked by policy`) e não foi contornada. Push, publicação, migração remota e escrita em dados reais não foram executados.
+
+Registro histórico de 06/12: restrições locais de chaves estrangeiras ainda não cobriam todas as cascatas e o fluxo de desativação ainda precisava de implementação. O estado posterior está registrado na conferência de 07/12 acima.
 
 
 ## Estado técnico local — 06/12/2026

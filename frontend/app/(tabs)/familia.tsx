@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/src/auth";
+import { FamilyExpenseChangeRequests } from "@/src/components/family-expense-change-requests";
 import { brl } from "@/src/format";
 import { usesNativeTabs } from "@/src/navigation";
 import { api, InviteCreated } from "@/src/api";
@@ -193,6 +194,7 @@ export default function Familia() {
               </> : null}
             </View>)}
           </View> : null}
+          {canManageFamily ? <FamilyExpenseChangeRequests familyId={user?.family_id ?? ""} /> : null}
           {canManageFamily ? <View style={styles.card} testID="direct-contribution">
             <Text style={styles.section}>Dinheiro recebido diretamente</Text>
             <Text style={styles.sectionHint}>Escolha quem entregou o dinheiro. Se já houver uma pendência correspondente, confirme-a acima.</Text>

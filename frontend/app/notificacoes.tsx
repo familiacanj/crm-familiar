@@ -44,7 +44,7 @@ export default function Notifications() {
         {!notices.data?.length ? <Text style={styles.empty}>Você ainda não tem notificações nesta família.</Text> : null}
         {notices.data?.map((notice) => <View key={notice.notification_id} style={styles.card} testID={`notification-${notice.notification_id}`}>
           <Text style={styles.status}>{notice.read_at ? "Lida" : "Não lida"}</Text>
-          <Text style={styles.status}>{notice.kind === "platform_announcement" ? "Comunicado geral" : notice.kind === "family_announcement" ? "Comunicado da família" : notice.kind === "bill_due" ? "Aviso de vencimento" : "Movimentação"}</Text>
+          <Text style={styles.status}>{notice.kind === "platform_announcement" ? "Comunicado geral" : notice.kind === "family_announcement" ? "Comunicado da família" : notice.kind === "bill_due" ? "Aviso de vencimento" : notice.kind === "financial_change" ? "Correção financeira" : "Movimentação"}</Text>
           <Text style={styles.titleText}>{notice.title}</Text>
           <Text style={styles.message}>{notice.body}</Text>
           <Text style={styles.date}>{new Date(notice.created_at).toLocaleString("pt-BR")}</Text>

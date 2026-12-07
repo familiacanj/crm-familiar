@@ -8,7 +8,7 @@ Referência: branch `codex/crm-integrated-review`. Não publicar, executar migra
 | Permissões e privacidade | Parcial | Testar leitura e escrita com todos os perfis, famílias e responsáveis, pela API e pelo banco. |
 | Contribuições | Parcial | Pendência, decisão, recebimento direto, saldos, idempotência, auditoria e notificações completos; testar concorrência e jornadas autenticadas. |
 | Extratos e correções | Implementado localmente | Extratos pessoal/familiar, edição/exclusão auditadas e sincronização mista atômica passaram em testes SQL/API; falta jornada autenticada. |
-| Solicitações e aprovações | Pendente | Extratos, integridade de vínculos e fechamento; testar decisões simultâneas e privacidade. |
+| Solicitações e aprovações | Implementado localmente | Decisão transacional, expiração no fechamento, trilha e eventos; a corrida real aprovar/recusar passou em duas bases. Homologação autenticada ainda pendente. |
 | Auditoria e notificações | Parcial | Eventos comuns para a Central e avisos existentes; rastrear ator correto e alterações financeiras, testar destinatários e deduplicação. |
 | Comunicados e vencimentos | Implementado localmente | Comunicados globais/familiares com autorização SQL, auditoria e avisos derivados de vencimentos; falta validação autenticada no navegador. |
 | Relatórios, exportação e responsividade | Pendente | Cálculos e histórico estabilizados; testar resultados e telas. |
@@ -44,3 +44,13 @@ O HANDOFF registra evidências e ponto de continuidade. Testes parciais não rep
 - Migrações `20261207135757` e `20261207140500` foram aplicadas por `psql` e registradas nos bancos Docker local e de validação E; os arquivos sincronizados nas duas pastas de migração conferem por SHA-256.
 - Todos os 16 testes SQL transacionais passaram em ambas as stacks. Os testes de concorrência de contribuições e as duas ordens fechamento/gravação passaram com sessões PostgreSQL reais. Backend `118 passed` (três módulos antigos que chamam um preview externo ficaram excluídos); os sete scripts frontend, TypeScript, ESLint direcionado e build web/PWA passaram.
 - A validação continua incremental nas stacks existentes. A CLI Supabase não reconhece estes stacks pelo nome; não foi recriado banco nem verificada uma instalação realmente vazia. A homologação autenticada no navegador/PWA permanece bloqueada pela revisão automática anterior (`blocked by policy`), sem novas tentativas de contornar.
+
+## Estado da implementação local — aprovações de correção (07/12/2026)
+
+Implementado fluxo integrado de solicitação/aprovação de correções da parcela familiar de despesas mistas. A função SQL valida família, papel, lançamento vigente e período aberto; serializa a decisão, preserva o total e atualiza parcelas/registro familiar na transação. O pedido expira no fechamento mensal. A aprovação e a recusa geram auditoria e eventos consumidos pela Central. A fila administrativa não revela descrição, total nem parcela pessoal; a trilha completa fica restrita ao titular.
+
+A API bloqueia edição e exclusão direta quando há vínculo familiar; triggers do banco também impedem atualização direta do lançamento ou movimento. Despesas apenas pessoais continuam operacionais. A remoção da parcela familiar preserva o movimento como corrigido, sem fluxo de devolução.
+
+Duas migrações locais testadas em duas bases isoladas; 17 suites SQL por base passaram com rollback. Backend 125 testes, sete scripts frontend, TypeScript, ESLint e build PWA passaram. Testes concorrentes do fechamento passaram nas duas stacks; confirmação concorrente de contribuição passou na stack principal. Ainda pendem homologação autenticada pelo navegador/PWA e instalação integral a partir de banco realmente vazio. Sem push, deploy, produção ou dados reais.
+
+Validação concorrente adicional: duas sessões PostgreSQL tentaram aprovar e recusar simultaneamente o mesmo pedido nas duas bases isoladas. A trava do pedido serializou as decisões; só uma foi aceita, sem duplicar alteração, auditoria ou evento. A jornada autenticada no PWA permanece necessária antes de considerar a experiência homologada.

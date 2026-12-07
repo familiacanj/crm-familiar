@@ -4,7 +4,7 @@ import { useAuth } from "@/src/auth";
 
 export type AppNotification = {
   notification_id: string;
-  kind: "contribution" | "platform_announcement" | "family_announcement" | "bill_due";
+  kind: "contribution" | "platform_announcement" | "family_announcement" | "bill_due" | "financial_change";
   title: string;
   body: string;
   created_at: string;

@@ -44,9 +44,48 @@ export default function EditTransaction() {
       transaction.isError || !transaction.data ? <ErrorState text="Não foi possível carregar este lançamento." onRetry={() => void transaction.refetch()} /> :
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
         <Text style={styles.hint}>Edite somente lançamentos pessoais abertos. Transferências e contribuições confirmadas não podem ser alteradas nem excluídas.</Text>
-        <TransactionForm transaction={transaction.data} onDone={() => { void invalidateAll(); router.back(); }} />
+        {transaction.data.kind === "expense" && Number(transaction.data.family_amount ?? 0) > 0 ?
+          <FamilyCorrectionForm transaction={transaction.data} /> :
+          <TransactionForm transaction={transaction.data} onDone={() => { void invalidateAll(); router.back(); }} />}
         <BigButton testID="edit-transaction-back" title="Voltar sem salvar" icon="arrow-left" variant="ghost" onPress={() => router.back()} />
       </ScrollView>}
+  </View>;
+}
+
+function FamilyCorrectionForm({ transaction }: { transaction: Transaction }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const [familyAmount, setFamilyAmount] = useState(String(transaction.family_amount ?? 0));
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+
+  const request = async () => {
+    const amount = Number(familyAmount.trim().replace(",", "."));
+    if (!Number.isFinite(amount) || amount < 0 || amount >= Number(transaction.total_amount ?? transaction.amount ?? 0) || !reason.trim()) {
+      setError("Informe uma parcela familiar menor que o total e explique a correção."); return;
+    }
+    setBusy(true); setError(null);
+    try {
+      await api(`/personal/transactions/expense/${encodeURIComponent(transaction.transaction_id)}/change-requests`, {
+        method: "POST", body: { requested_family_amount: amount, reason: reason.trim() },
+      });
+      await invalidateAll();
+      setSent(true);
+    } catch (e: any) { setError(e?.message ?? "Não foi possível enviar a solicitação."); }
+    finally { setBusy(false); }
+  };
+
+  return <View style={styles.form} testID="family-expense-correction-request">
+    <Text style={styles.hint}>A parcela familiar precisa ser revisada por um administrador. A parte pessoal não será enviada; o lançamento continua igual até a decisão.</Text>
+    <Text style={styles.fieldLabel}>Nova parcela da família (R$)</Text>
+    <TextInput testID="correction-family-amount" accessibilityLabel="Nova parcela da família" value={familyAmount} onChangeText={setFamilyAmount} keyboardType="decimal-pad" style={styles.input} placeholder="0,00" placeholderTextColor={colors.muted} />
+    <Text style={styles.fieldLabel}>Motivo da correção</Text>
+    <TextInput testID="correction-reason" accessibilityLabel="Motivo da correção" value={reason} onChangeText={setReason} maxLength={500} multiline style={[styles.input, { minHeight: 100 }]} placeholder="Explique o que precisa ser corrigido" placeholderTextColor={colors.muted} />
+    {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
+    {sent ? <Text style={styles.hint} testID="correction-request-sent">Solicitação enviada. O lançamento só mudará após a decisão do administrador.</Text> : null}
+    {!sent ? <BigButton testID="correction-request-send" title="Solicitar correção" icon="send" loading={busy} disabled={busy} onPress={() => void request()} /> : null}
   </View>;
 }
 
@@ -56,9 +95,6 @@ function TransactionForm({ transaction, onDone }: { transaction: Transaction; on
   const [description, setDescription] = useState(transaction.description);
   const [occurredOn, setOccurredOn] = useState(String(transaction.occurred_on).slice(0, 10));
   const [amount, setAmount] = useState(String(transaction.amount ?? transaction.total_amount ?? ""));
-  const [scope, setScope] = useState<"personal" | "family" | "mixed">(transaction.scope ?? "personal");
-  const [personalAmount, setPersonalAmount] = useState(String(transaction.personal_amount ?? transaction.amount ?? ""));
-  const [familyAmount, setFamilyAmount] = useState(String(transaction.family_amount ?? "0"));
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,8 +108,6 @@ function TransactionForm({ transaction, onDone }: { transaction: Transaction; on
     if (!description.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(occurredOn) || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
       setError("Confira a descrição, a data (AAAA-MM-DD) e o valor."); return;
     }
-    const personal = number(personalAmount);
-    const family = number(familyAmount);
     setBusy(true); setError(null);
     try {
       await api(`/personal/transactions/${transaction.kind}/${encodeURIComponent(transaction.transaction_id)}`, {
@@ -81,7 +115,7 @@ function TransactionForm({ transaction, onDone }: { transaction: Transaction; on
         body: {
           description: description.trim(), occurred_on: occurredOn, amount: parsedAmount,
           category_id: transaction.category_id,
-          ...(transaction.kind === "expense" ? { scope, personal_amount: personal, family_amount: family } : {}),
+          ...(transaction.kind === "expense" ? { scope: "personal", personal_amount: parsedAmount, family_amount: 0 } : {}),
         },
       });
       onDone();
@@ -106,16 +140,7 @@ function TransactionForm({ transaction, onDone }: { transaction: Transaction; on
     <Text style={styles.fieldLabel}>Valor total (R$)</Text>
     <TextInput testID="transaction-edit-amount" accessibilityLabel="Valor total" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" style={styles.input} placeholder="0,00" placeholderTextColor={colors.muted} />
     {transaction.kind === "expense" ? <>
-      <Text style={styles.fieldLabel}>Como dividir?</Text>
-      <View style={styles.scopeOptions}>
-        {(["personal", "family", "mixed"] as const).map((value) => <BigButton key={value} testID={`transaction-scope-${value}`} title={value === "personal" ? "Pessoal" : value === "family" ? "Família" : "Mista"} variant={scope === value ? "primary" : "secondary"} onPress={() => {
-          setScope(value);
-          if (value === "personal") { setPersonalAmount(amount); setFamilyAmount("0"); }
-          if (value === "family") { setPersonalAmount("0"); setFamilyAmount(amount); }
-        }} />)}
-      </View>
-      {scope !== "family" ? <><Text style={styles.fieldLabel}>Parte pessoal</Text><TextInput testID="transaction-edit-personal" accessibilityLabel="Parte pessoal" value={personalAmount} onChangeText={setPersonalAmount} keyboardType="decimal-pad" style={styles.input} placeholder="0,00" placeholderTextColor={colors.muted} /></> : null}
-      {scope !== "personal" ? <><Text style={styles.fieldLabel}>Parte da família</Text><TextInput testID="transaction-edit-family" accessibilityLabel="Parte da família" value={familyAmount} onChangeText={setFamilyAmount} keyboardType="decimal-pad" style={styles.input} placeholder="0,00" placeholderTextColor={colors.muted} /></> : null}
+      <Text style={styles.hint}>A despesa não tem parcela familiar vinculada. Esta edição permanece somente no seu orçamento pessoal.</Text>
     </> : null}
     {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
     <BigButton testID="transaction-edit-save" title="Salvar alterações" icon="content-save" loading={busy} disabled={busy} onPress={() => void save()} />

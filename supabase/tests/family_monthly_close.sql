@@ -42,17 +42,17 @@ do $$ declare y int:=extract(year from now() at time zone 'America/Sao_Paulo')::
  begin
    insert into public.entries(family_id,year,month,ref_type,ref_id,value) values('qa_period_close',y,m,'category','qa_period_close_cat',1);
    raise exception 'entry write after close was allowed';
- exception when check_violation then null;
+ exception when check_violation or insufficient_privilege then null;
  end;
  begin
    update public.family_financial_movements set amount=31 where movement_id='qa_period_close_move';
    raise exception 'family movement update after close was allowed';
- exception when check_violation then null;
+ exception when check_violation or insufficient_privilege then null;
  end;
  begin
    update public.personal_expense_transactions set family_amount=31,personal_amount=69,total_amount=100 where transaction_id='qa_period_close_shared';
    raise exception 'family-linked personal expense update after close was allowed';
- exception when check_violation then null;
+ exception when check_violation or insufficient_privilege then null;
  end;
  update public.personal_expense_transactions set description='Private edit remains private' where transaction_id='qa_period_close_private';
  if (select count(*) from public.family_financial_period_closures where family_id='qa_period_close')<>1 then raise exception 'private edit changed closure'; end if;

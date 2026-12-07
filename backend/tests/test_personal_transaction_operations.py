@@ -36,23 +36,38 @@ def test_transaction_detail_is_scoped_to_authenticated_owner(monkeypatch):
     assert "idempotency_key" not in row
 
 
-def test_expense_edit_sends_one_atomic_operation_with_split_and_owner(monkeypatch):
+def test_personal_expense_edit_sends_one_atomic_operation_with_owner(monkeypatch):
     async def scope(_): return "family-a", "user-a"
     def open_period(*_): return None
     async def valid_category(*_): return None
     db = RPCDB()
+    db.personal_expense_transactions = Collection({"transaction_id": "tx-1", "family_id": "family-a", "owner_user_id": "user-a", "family_amount": 0})
     monkeypatch.setattr(server, "require_personal_scope", scope)
     monkeypatch.setattr(server, "require_open_period", open_period)
     monkeypatch.setattr(server, "validate_expense_category", valid_category)
     monkeypatch.setattr(server, "db", db)
     body = server.PersonalTransactionUpdateIn(description="Compra corrigida", occurred_on=date(2026, 12, 5),
-        amount=120, scope="mixed", personal_amount=80, family_amount=40, category_id="cat-a")
+        amount=120, scope="personal", personal_amount=120, family_amount=0, category_id="cat-a")
     result = asyncio.run(server.update_personal_transaction("expense", "tx-1", body, {}))
     name, args = db.calls[0]
     assert name == "operate_personal_financial_transaction"
     assert args["p_actor_user_id"] == args["p_owner_user_id"] == "user-a"
-    assert args["p_personal_amount"] == 80 and args["p_family_amount"] == 40
+    assert args["p_personal_amount"] == 120 and args["p_family_amount"] == 0
     assert result["action"] == "update"
+
+
+def test_family_linked_expense_edit_requires_approval(monkeypatch):
+    async def scope(_): return "family-a", "user-a"
+    db = RPCDB()
+    db.personal_expense_transactions = Collection({"transaction_id": "tx-1", "family_id": "family-a", "owner_user_id": "user-a", "family_amount": 40})
+    monkeypatch.setattr(server, "require_personal_scope", scope)
+    monkeypatch.setattr(server, "db", db)
+    body = server.PersonalTransactionUpdateIn(description="Compra corrigida", occurred_on=date(2026, 12, 5),
+        amount=120, scope="mixed", personal_amount=80, family_amount=40)
+    with pytest.raises(server.HTTPException) as exc:
+        asyncio.run(server.update_personal_transaction("expense", "tx-1", body, {}))
+    assert exc.value.status_code == 409
+    assert db.calls == []
 
 
 def test_expense_edit_rejects_invalid_split_before_database_call(monkeypatch):
@@ -60,12 +75,13 @@ def test_expense_edit_rejects_invalid_split_before_database_call(monkeypatch):
     def open_period(*_): return None
     async def valid_category(*_): return None
     db = RPCDB()
+    db.personal_expense_transactions = Collection({"transaction_id": "tx-1", "family_id": "family-a", "owner_user_id": "user-a", "family_amount": 0})
     monkeypatch.setattr(server, "require_personal_scope", scope)
     monkeypatch.setattr(server, "require_open_period", open_period)
     monkeypatch.setattr(server, "validate_expense_category", valid_category)
     monkeypatch.setattr(server, "db", db)
     body = server.PersonalTransactionUpdateIn(description="Compra", occurred_on=date(2026, 12, 5),
-        amount=120, scope="mixed", personal_amount=80, family_amount=30)
+        amount=120, scope="personal", personal_amount=110, family_amount=0)
     with pytest.raises(server.HTTPException) as exc:
         asyncio.run(server.update_personal_transaction("expense", "tx-1", body, {}))
     assert exc.value.status_code == 400
@@ -75,6 +91,7 @@ def test_expense_edit_rejects_invalid_split_before_database_call(monkeypatch):
 def test_transaction_delete_routes_through_owner_audited_rpc(monkeypatch):
     async def scope(_): return "family-a", "user-a"
     db = RPCDB()
+    db.personal_expense_transactions = Collection({"transaction_id": "tx-1", "family_id": "family-a", "owner_user_id": "user-a", "family_amount": 0})
     monkeypatch.setattr(server, "require_personal_scope", scope)
     monkeypatch.setattr(server, "db", db)
     result = asyncio.run(server.delete_personal_transaction("income", "tx-1", {}))
@@ -83,6 +100,18 @@ def test_transaction_delete_routes_through_owner_audited_rpc(monkeypatch):
     assert args["p_action"] == "delete"
     assert args["p_actor_user_id"] == "user-a"
     assert result["action"] == "delete"
+
+
+def test_family_linked_expense_delete_requires_approval(monkeypatch):
+    async def scope(_): return "family-a", "user-a"
+    db = RPCDB()
+    db.personal_expense_transactions = Collection({"transaction_id": "tx-1", "family_id": "family-a", "owner_user_id": "user-a", "family_amount": 25})
+    monkeypatch.setattr(server, "require_personal_scope", scope)
+    monkeypatch.setattr(server, "db", db)
+    with pytest.raises(server.HTTPException) as exc:
+        asyncio.run(server.delete_personal_transaction("expense", "tx-1", {}))
+    assert exc.value.status_code == 409
+    assert db.calls == []
 
 
 def test_personal_audit_is_owner_scoped_and_redacts_operational_fields(monkeypatch):

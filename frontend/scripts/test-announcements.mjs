@@ -9,6 +9,9 @@ const screen = read("app/notificacoes.tsx");
 const composer = read("app/comunicado.tsx");
 const platform = read("app/platform-admin.tsx");
 const layout = read("app/_layout.tsx");
+const changeRequests = read("src/components/family-expense-change-requests.tsx");
+const editScreen = read("app/editar-lancamento.tsx");
+const familyScreen = read("app/(tabs)/familia.tsx");
 
 assert.match(api, /@api_router\.get\("\/notifications"\)/);
 assert.match(api, /@api_router\.post\("\/notifications\/\{notification_id\}\/read"\)/);
@@ -26,5 +29,11 @@ assert.match(composer, /announcement-title/);
 assert.match(composer, /announcement-body/);
 assert.match(platform, /platform-admin-announcements-open/);
 assert.match(layout, /Stack\.Screen name="comunicado"/);
+assert.match(editScreen, /family-expense-correction-request/);
+assert.match(editScreen, /change-requests/);
+assert.match(familyScreen, /FamilyExpenseChangeRequests/);
+assert.match(changeRequests, /Aprovar correção/);
+assert.match(changeRequests, /Recusar correção/);
+assert.match(changeRequests, /parte pessoal e a descrição privada/);
 
-console.log("Comunicados geral/familiar e feed normalizado da Central verificados.");
+console.log("Central, comunicados e pedidos de correção familiar verificados.");

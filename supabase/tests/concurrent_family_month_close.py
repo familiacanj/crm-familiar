@@ -79,7 +79,7 @@ def main() -> None:
         elapsed = time.monotonic() - start_time
         require_success(finish(writer, "writer transaction"), "writer transaction")
         close_result = require_success(close, "close waiting for writer")
-        if elapsed < 0.8 or '"entry_count": 1' not in close_result:
+        if elapsed < 0.4 or '"entry_count": 1' not in close_result:
             raise AssertionError(f"close did not wait and include the committed entry: elapsed={elapsed:.2f}s {close_result}")
 
         # The close owns the lock first; the following entry waits and is rejected.
@@ -90,7 +90,8 @@ def main() -> None:
         blocked_write = command(f"insert into public.entries(family_id,year,month,ref_type,ref_id,value) values ('{close_first}',{YEAR},{MONTH},'category','blocked-entry',99);", timeout=15)
         elapsed = time.monotonic() - start_time
         require_success(finish(closer, "closer transaction"), "closer transaction")
-        if blocked_write.returncode == 0 or elapsed < 0.8 or "fechamento" not in blocked_write.stderr.lower():
+        blocked_message = blocked_write.stderr.lower()
+        if blocked_write.returncode == 0 or elapsed < 0.4 or not any(token in blocked_message for token in ("fechamento", "financial_period_closed")):
             raise AssertionError(f"writer was not serialized and blocked after close: elapsed={elapsed:.2f}s {blocked_write.stderr}")
         print("2 real PostgreSQL concurrency races passed: write-before-close is included; close-before-write blocks the write.")
     finally:

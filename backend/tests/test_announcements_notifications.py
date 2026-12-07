@@ -58,14 +58,16 @@ def test_central_feed_combines_contribution_and_scoped_announcements_without_for
         {"announcement_id": "foreign-1", "family_id": "family-b", "status": "published", "title": "Outro", "body": "Privado", "published_at": "2026-12-07T13:00:00Z"},
     ])
     reads = Collection([{"reader_user_id": "user-a", "notification_id": "announcement:global-1", "read_at": "2026-12-07T12:01:00Z"}])
+    changes = Collection([{"event_id": "change-1", "event_type": "requested", "created_at": "2026-12-07T13:00:00Z"}])
     monkeypatch.setattr(server, "require_family_membership_scope", scope)
     monkeypatch.setattr(server, "upcoming_bills", upcoming)
-    monkeypatch.setattr(server, "db", SimpleNamespace(contribution_events=contributions, platform_announcements=announcements, notification_reads=reads))
+    monkeypatch.setattr(server, "db", SimpleNamespace(contribution_events=contributions, platform_announcements=announcements, notification_reads=reads, family_financial_change_events=changes))
     feed = asyncio.run(server.list_notifications({}))
-    assert [row["notification_id"] for row in feed] == ["announcement:family-1", "announcement:global-1", "contribution:event-1", "bill_due:bill-1:2026-12"]
-    assert feed[1]["read_at"] == "2026-12-07T12:01:00Z"
-    assert feed[2]["kind"] == "contribution" and "idempotency" not in feed[2]["body"]
-    assert feed[3]["kind"] == "bill_due" and "vence hoje" in feed[3]["body"]
+    assert [row["notification_id"] for row in feed] == ["financial_change:change-1", "announcement:family-1", "announcement:global-1", "contribution:event-1", "bill_due:bill-1:2026-12"]
+    assert feed[2]["read_at"] == "2026-12-07T12:01:00Z"
+    assert feed[3]["kind"] == "contribution" and "idempotency" not in feed[3]["body"]
+    assert feed[4]["kind"] == "bill_due" and "vence hoje" in feed[4]["body"]
+    assert feed[0]["kind"] == "financial_change" and feed[0]["title"] == "Correção aguardando análise"
     assert announcements.calls[0][0]["$or"] == [{"family_id": {"$exists": False}}, {"family_id": "family-a"}]
 
 

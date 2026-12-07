@@ -132,3 +132,13 @@ Restricoes locais de chaves estrangeiras impedem algumas exclusoes em cascata de
 - A Central foi ampliada para comunicados globais/familiares e avisos derivados de vencimentos; contribuições mantêm a tabela de eventos original. Papéis são verificados na API e novamente pelas funções SQL; comunicados registram auditoria e recibos de leitura são separados por usuário.
 - A regressão corrigiu um acesso inválido a `family_id` no gatilho de fechamento de `goal_deposits`, que só contém `goal_id`. Todos os SQL transacionais e concorrência local passaram após o ajuste.
 - Status: mudanças implementadas e testadas apenas em dois bancos Docker isolados já existentes; não houve implantação limpa completa nem homologação autenticada no PWA, push, produção ou alteração de dados reais. Permanecem pendentes pedidos/aprovações, homologação autenticada e instalação integral das migrações desde zero.
+
+## Solicitações de correção de despesas familiares — implementação local
+
+A etapa aprovada para correção de despesas mistas foi implementada localmente. Mudanças que alterem a parcela familiar exigem pedido justificado e decisão de owner/admin; o lançamento permanece original enquanto pendente. Aprovação ajusta a divisão pessoal/familiar de forma transacional, preserva o total pago e escreve auditoria. Recusa não altera valores. Remover a parcela familiar deixa movimento histórico marcado como corrigido, sem devolução de dinheiro. A API e o banco bloqueiam edição/exclusão direta de despesas vinculadas à família.
+
+Privacidade: a fila administrativa recebe somente a parcela familiar anterior/nova, motivo, solicitante, categoria e data. Descrição privada, total completo e valor pessoal ficam na fotografia de auditoria acessível apenas pelo titular. Eventos existentes se integram à Central sem duplicar notificações.
+
+Testes locais aprovados: 125 backend; sete scripts frontend; TypeScript, ESLint focal, build web/PWA, 17 arquivos SQL em duas stacks locais e concorrência PostgreSQL real de fechamento/confirmacão. Homologação visual autenticada e instalação limpa completa ainda não foram obtidas. Nenhuma publicação ou escrita em produção.
+
+Também foram testadas decisões concorrentes em duas conexões reais do PostgreSQL local. Uma aprovação prevaleceu e a recusa simultânea foi rejeitada como decisão duplicada; os totais mantiveram a soma original e nenhum evento/auditoria de decisão duplicado foi criado.

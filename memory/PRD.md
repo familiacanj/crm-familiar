@@ -362,3 +362,13 @@ A Central agora combina avisos de contribuição existentes, comunicados globais
 Foi corrigido `guard_budget_period` para tabelas sem coluna `family_id`, em particular `goal_deposits`, resolvendo a falha efetiva da regressão de fechamento. Migrações `20261207135757` e `20261207140500` aplicadas aos dois bancos Docker locais existentes. Os 16 testes SQL passaram em ambas; concorrência de fechamento (duas ordens) e contribuições passou; backend `118 passed`; sete scripts frontend, TypeScript, ESLint focado e build PWA passaram.
 
 Não houve reinstalação integral a partir de banco vazio nesta execução; a stack E foi atualizada incrementalmente e a CLI não reconhece os nomes manuais dos stacks. Homologação autenticada pelo navegador/PWA segue bloqueada pela política automática previamente registrada. Sem push, publicação, migração remota ou gravação em dados reais. Solicitações/aprovações e os demais módulos aprovados ainda não foram concluídos.
+
+## Implementação local — aprovação de correções de despesa familiar (07/12/2026)
+
+Pedidos de correção da parcela familiar foram conectados entre banco, API, tela do integrante, aprovação administrativa, auditoria e Central de Notificações. O pedido não altera o lançamento até aprovação; dados pessoais completos ficam restritos ao titular. O administrador decide apenas o impacto familiar e a justificativa. Após aprovação, as parcelas pessoal/familiar são recalculadas atomicamente sem alterar o total pago. Exclusão do vínculo familiar permanece como registro corrigido preservado.
+
+Despesas exclusivamente pessoais continuam com edição e exclusão auditadas. Despesas com parcela familiar não podem ser alteradas/excluídas diretamente; exigem fluxo de aprovação. As proteções também estão no PostgreSQL para impedir caminhos que ignorem a interface.
+
+Validação local: 125 testes de API; sete scripts de fluxo frontend; TypeScript, ESLint direcionado e build PWA passaram. Dezessete suites SQL passaram em cada uma das duas bases Docker locais; testes de concorrência de fechamento passaram nas duas bases, e confirmações concorrentes de contribuição passaram na base principal. Sem publicação, push, dados reais ou migração remota. A homologação autenticada continua bloqueada e a base E não é instalação integral desde zero.
+
+Teste concorrente do fluxo de correção: aprovação e recusa iniciadas em duas conexões locais para o mesmo pedido foram serializadas. A segunda decisão recebeu erro de pedido já decidido; somente uma atualização, uma auditoria de decisão e um evento foram persistidos. A validação foi executada nas duas bases fictícias.

@@ -15,7 +15,7 @@ type StatementItem = {
   date: string;
   amount: number;
   description: string;
-  status: "confirmed" | "pending";
+  status: "confirmed" | "pending" | "corrected";
   personal_amount?: number;
   family_amount?: number;
 };
@@ -33,6 +33,7 @@ const PAGE_SIZE = 50;
 
 function label(kind: string, status: StatementItem["status"]): string {
   if (status === "pending") return "Aguardando confirmação";
+  if (status === "corrected") return "Corrigida administrativamente";
   switch (kind) {
     case "income": return "Entrada";
     case "expense": return "Despesa";

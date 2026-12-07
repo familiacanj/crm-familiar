@@ -284,6 +284,29 @@ class PersonalTransactionUpdateIn(BaseModel):
         return normalized
 
 
+class FamilyExpenseCorrectionRequestIn(BaseModel):
+    requested_family_amount: float = Field(ge=0, le=1_000_000_000)
+    reason: str = Field(min_length=1, max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def normalize_correction_reason(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Informe o motivo da correção.")
+        return normalized
+
+
+class FamilyExpenseCorrectionDecisionIn(BaseModel):
+    decision: Literal["approved", "rejected"]
+    reason: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def normalize_decision_reason(cls, value: Optional[str]) -> Optional[str]:
+        return value.strip() if value else None
+
+
 class CloseFamilyFinancialPeriodIn(BaseModel):
     year: int = Field(ge=2000, le=2200)
     month: int = Field(ge=1, le=12)
@@ -1772,6 +1795,12 @@ async def get_personal_transaction(kind: Literal["income", "expense"], transacti
 async def update_personal_transaction(kind: Literal["income", "expense"], transaction_id: str,
                                      body: PersonalTransactionUpdateIn, user: dict = Depends(get_user)):
     family_id, user_id = await require_personal_scope(user)
+    if kind == "expense":
+        original = await db.personal_expense_transactions.find_one({
+            "transaction_id": transaction_id, "family_id": family_id, "owner_user_id": user_id,
+        }, {"family_amount": 1})
+        if original and (float(original.get("family_amount") or 0) > 0 or float(body.family_amount or 0) > 0):
+            raise HTTPException(409, "A parcela familiar exige solicitação ao administrador; a edição direta fica restrita a despesas pessoais.")
     require_open_period(body.occurred_on.year, body.occurred_on.month)
     if kind == "expense":
         personal_amount = body.personal_amount
@@ -1808,6 +1837,12 @@ async def update_personal_transaction(kind: Literal["income", "expense"], transa
 async def delete_personal_transaction(kind: Literal["income", "expense"], transaction_id: str,
                                      user: dict = Depends(get_user)):
     family_id, user_id = await require_personal_scope(user)
+    if kind == "expense":
+        original = await db.personal_expense_transactions.find_one({
+            "transaction_id": transaction_id, "family_id": family_id, "owner_user_id": user_id,
+        }, {"family_amount": 1})
+        if original and float(original.get("family_amount") or 0) > 0:
+            raise HTTPException(409, "A parcela familiar não pode ser removida diretamente; solicite a correção ao administrador.")
     rows = await db.rpc("operate_personal_financial_transaction", {
         "p_action": "delete", "p_family_id": family_id, "p_owner_user_id": user_id,
         "p_actor_user_id": user_id, "p_transaction_id": transaction_id, "p_kind": kind,
@@ -1838,6 +1873,84 @@ async def personal_transaction_audit(offset: int = Query(0, ge=0), limit: int = 
         "after_data": public_snapshot(row.get("after_data")),
     } for row in rows[:limit]]
     return {"items": items, "next_offset": offset + limit if has_more else None}
+
+
+@api_router.post("/personal/transactions/expense/{transaction_id}/change-requests")
+async def request_family_expense_correction(transaction_id: str, body: FamilyExpenseCorrectionRequestIn,
+                                           user: dict = Depends(get_user)):
+    family_id, user_id = await require_personal_scope(user)
+    rows = await db.rpc("request_family_expense_change", {
+        "p_family_id": family_id, "p_owner_user_id": user_id, "p_transaction_id": transaction_id,
+        "p_new_family_amount": body.requested_family_amount, "p_reason": body.reason,
+    })
+    if not rows:
+        raise HTTPException(503, "Não foi possível enviar a solicitação de correção.")
+    return rows[0]
+
+
+@api_router.get("/personal/financial-change-requests")
+async def list_my_family_expense_corrections(user: dict = Depends(get_user)):
+    family_id, user_id = await require_personal_scope(user)
+    rows = await db.family_financial_change_requests.find({
+        "family_id": family_id, "owner_user_id": user_id,
+    }, NOID).sort("requested_at", -1).to_list(100)
+    return [{key: row.get(key) for key in (
+        "request_id", "transaction_id", "source_family_amount", "requested_family_amount", "reason",
+        "status", "requested_at", "decided_at", "decision_reason",
+    )} for row in rows]
+
+
+@api_router.get("/family/financial-change-requests")
+async def list_family_expense_corrections(user: dict = Depends(get_user)):
+    family_id, _, _ = await require_family_manager_scope(user)
+    rows = await db.family_financial_change_requests.find({"family_id": family_id, "status": "pending"}, NOID).sort("requested_at", -1).to_list(100)
+    owner_ids = list({row["owner_user_id"] for row in rows})
+    profiles = await db.profiles.find({"user_id": {"$in": owner_ids}}, {"user_id": 1, "name": 1}).to_list(100) if owner_ids else []
+    profile_names = {row["user_id"]: row.get("name") or "Integrante" for row in profiles}
+    expenses = await db.personal_expense_transactions.find({
+        "family_id": family_id, "transaction_id": {"$in": [row["transaction_id"] for row in rows]},
+    }, {"transaction_id": 1, "occurred_on": 1, "category_id": 1}).to_list(100) if rows else []
+    expense_info = {row["transaction_id"]: row for row in expenses}
+    category_ids = list({row.get("category_id") for row in expenses if row.get("category_id")})
+    categories = await db.categories.find({"family_id": family_id, "category_id": {"$in": category_ids}}, {"category_id": 1, "name": 1}).to_list(100) if category_ids else []
+    category_names = {row["category_id"]: row["name"] for row in categories}
+    return [{key: row.get(key) for key in (
+        "request_id", "owner_user_id", "transaction_id", "source_family_amount", "requested_family_amount",
+        "reason", "status", "requested_at",
+    )} | {
+        "owner_name": profile_names.get(row["owner_user_id"], "Integrante"),
+        "occurred_on": expense_info.get(row["transaction_id"], {}).get("occurred_on"),
+        "category_name": category_names.get(expense_info.get(row["transaction_id"], {}).get("category_id"), "Categoria da família"),
+    } for row in rows]
+
+
+@api_router.post("/family/financial-change-requests/{request_id}/decision")
+async def decide_family_expense_correction(request_id: str, body: FamilyExpenseCorrectionDecisionIn,
+                                           user: dict = Depends(get_user)):
+    family_id, user_id, _ = await require_family_manager_scope(user)
+    try:
+        uuid.UUID(request_id)
+    except ValueError:
+        raise HTTPException(400, "Solicitação inválida.")
+    if body.decision == "rejected" and not body.reason:
+        raise HTTPException(400, "Informe o motivo da recusa.")
+    rows = await db.rpc("decide_family_expense_change", {
+        "p_family_id": family_id, "p_manager_id": user_id, "p_request_id": request_id,
+        "p_decision": body.decision, "p_reason": body.reason,
+    })
+    if not rows:
+        raise HTTPException(503, "Não foi possível registrar a decisão.")
+    return rows[0]
+
+
+@api_router.get("/family/financial-change-requests/{request_id}/audit")
+async def get_family_expense_correction_audit(request_id: str, user: dict = Depends(get_user)):
+    family_id, _, _ = await require_family_manager_scope(user)
+    try:
+        uuid.UUID(request_id)
+    except ValueError:
+        raise HTTPException(400, "Solicitação inválida.")
+    return await db.family_financial_change_audit.find({"family_id": family_id, "request_id": request_id}, NOID).sort("created_at", -1).to_list(50)
 
 
 @api_router.get("/personal/year/{year}")
@@ -2270,6 +2383,9 @@ async def list_notifications(user: dict = Depends(get_user)):
     announcement_ids = [str(row["announcement_id"]) for row in announcement_rows]
     read_rows = await db.notification_reads.find({"reader_user_id": user_id}, NOID).to_list(2000)
     read_map = {row["notification_id"]: row["read_at"] for row in read_rows}
+    change_rows = await db.family_financial_change_events.find({
+        "family_id": family_id, "recipient_user_id": user_id,
+    }, NOID).sort("created_at", -1).to_list(500)
     event_messages = {
         "requested": ("Contribuição", "Uma contribuição aguarda confirmação do recebimento."),
         "confirmed": ("Contribuição confirmada", "O recebimento da contribuição foi confirmado."),
@@ -2308,6 +2424,19 @@ async def list_notifications(user: dict = Depends(get_user)):
             "created_at": f"{bill['due_date']}T00:00:00-03:00",
             "read_at": read_map.get(notification_id),
         })
+    change_messages = {
+        "requested": ("Correção aguardando análise", "Um integrante pediu revisão da parcela de uma despesa familiar."),
+        "approved": ("Correção aprovada", "O administrador aprovou a correção solicitada para a despesa familiar."),
+        "rejected": ("Correção recusada", "O administrador recusou a correção solicitada para a despesa familiar."),
+        "expired": ("Solicitação encerrada", "A solicitação de correção expirou no fechamento do mês ou após mudança do lançamento."),
+    }
+    for event in change_rows:
+        notification_id = f"financial_change:{event['event_id']}"
+        title, message = change_messages.get(event.get("event_type"), ("Atualização financeira", "Há uma atualização sobre uma solicitação financeira."))
+        items.append({
+            "notification_id": notification_id, "kind": "financial_change", "title": title,
+            "body": message, "created_at": event["created_at"], "read_at": read_map.get(notification_id),
+        })
     items.sort(key=lambda row: row["created_at"], reverse=True)
     return items[:1000]
 
@@ -2345,6 +2474,21 @@ async def mark_notification_read(notification_id: str, user: dict = Depends(get_
         visible = any(bill["category_id"] == category_id and bill["year"] == year and bill["month"] == month and not bill["paid"] for bill in upcoming["bills"])
         if not visible:
             raise HTTPException(404, "Aviso de vencimento não encontrado.")
+        await db.notification_reads.update_one(
+            {"reader_user_id": user_id, "notification_id": notification_id},
+            {"$set": {"read_at": now()}}, upsert=True,
+        )
+        return {"ok": True}
+    if kind == "financial_change":
+        try:
+            uuid.UUID(source_id)
+        except ValueError:
+            raise HTTPException(400, "Notificação inválida.")
+        event = await db.family_financial_change_events.find_one({
+            "event_id": source_id, "family_id": family_id, "recipient_user_id": user_id,
+        }, {"event_id": 1})
+        if not event:
+            raise HTTPException(404, "Notificação não encontrada.")
         await db.notification_reads.update_one(
             {"reader_user_id": user_id, "notification_id": notification_id},
             {"$set": {"read_at": now()}}, upsert=True,
@@ -2571,7 +2715,7 @@ async def family_statement(year: int, month: int, offset: int = Query(0, ge=0, l
         items.append({"id": row["movement_id"], "kind": kind, "date": str(row["occurred_on"]),
                       "amount": float(row["amount"]), "description": description,
                       "contributor_id": row.get("created_by_user_id"), "category_id": row.get("category_id"),
-                      "status": "confirmed"})
+                      "status": "corrected" if row.get("voided_at") else "confirmed"})
     categories = await db.categories.find({"family_id": family_id}, NOID).to_list(500)
     category_by_id = {row["category_id"]: row for row in categories}
     paid_bills = await db.bill_payments.find({"family_id": family_id, "year": year, "month": month}, NOID).to_list(1000)

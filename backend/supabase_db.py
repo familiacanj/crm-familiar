@@ -255,6 +255,9 @@ class SupabaseDB:
             "family_financial_movements",
             "family_reimbursements",
             "family_reimbursement_payments",
+            "family_financial_change_requests",
+            "family_financial_change_audit",
+            "family_financial_change_events",
         ):
             setattr(self, table, SupabaseCollection(self, table))
         self.users = self.profiles

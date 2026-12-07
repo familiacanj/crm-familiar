@@ -384,3 +384,9 @@ Estado do código local: fechamento mensal transacional; snapshots de valores re
 Os caminhos de crédito imediato antigo estão bloqueados: a API de transferência cria pendência; as RPCs legadas foram revogadas; saídas inversas e pagamentos de reembolso falham nas proteções locais. Endpoints GET e cálculos antigos de reembolso continuam apenas para leitura e preservação do histórico, sem uso operacional pela interface. Registros históricos não foram apagados.
 
 Validação repetida nesta revisão: `128 passed` na suíte de backend isolada; sete scripts frontend; TypeScript, ESLint direcionado e exportação web/PWA; 17 suites SQL e testes concorrentes reais de fechamento, contribuição e correção na stack local vazia. Três módulos de teste que chamam o preview externo foram excluídos. Não foi possível homologar as jornadas autenticadas nem medir telas em viewport real: o controle de segurança previamente retornou `blocked by policy`; não houve tentativa de contorno. A ausência de homologação autenticada mantém a liberação funcional/visual como pendente.
+
+## Publicação autorizada — 07/12/2026
+
+O proprietário autorizou a publicação e aceitou o risco referente à ausência de backup restaurável recente. Os três dumps manuais existentes foram verificados; o arquivo mais recente foi listado com `pg_restore` (926 itens), sem restaurar ou alterar dados.
+
+As 27 migrations pendentes de 06–07/12/2026 foram aplicadas ao Supabase de produção `iougyvryqotidbhloazg`. O ledger remoto foi alinhado aos 25 IDs já aplicados e às três migrations-base existentes; a simulação final ficou sem migrations pendentes. Nenhum dado financeiro foi deliberadamente removido, e os segredos do Vault não foram alterados. Push efetuado somente para a branch GitHub `codex/crm-integrated-review` em `75df4a9`; nenhuma promoção da Vercel a produção neste checkpoint. Verificar os dois deployments e fazer a validação HTTP antes de encerrar a publicação.

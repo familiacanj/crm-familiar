@@ -1577,8 +1577,14 @@ async def personal_summary_data(family_id: str, user_id: str, year: int, month: 
         {"family_id": family_id, "owner_user_id": user_id, "year": year, "month": month}, NOID
     ).to_list(500)
     values = {entry["item_id"]: entry["value"] for entry in entries}
+    historical = await db.recurring_default_history.find({
+        "family_id": family_id, "ref_type": "personal", "owner_user_id": user_id,
+        "year": year, "month": month,
+    }, NOID).to_list(500)
+    historical_values = {row["ref_id"]: row["value"] for row in historical}
     rows = [{"item_id": item["item_id"], "kind": item["kind"], "name": item["name"],
-             "icon": item.get("icon", "tag"), "value": values.get(item["item_id"], item["default_value"])}
+             "icon": item.get("icon", "tag"),
+             "value": values.get(item["item_id"], historical_values.get(item["item_id"], item["default_value"]))}
             for item in items]
     # Budget items are forecasts. Only posted income/expense transactions affect cash.
     planned_income = sum(float(row["value"] or 0) for row in rows if row["kind"] == "income")
@@ -2204,6 +2210,98 @@ async def family_financial_summary(year: int, month: int, user: dict = Depends(g
                         for row in sorted(movements, key=lambda item: item.get("occurred_on", ""), reverse=True)]}
 
 
+async def _statement_rows(table: str, filters: dict, date_field: str, id_field: str, needed: int) -> list[dict]:
+    """Read at most the rows needed for one page, respecting API row limits."""
+    rows: list[dict] = []
+    while len(rows) < needed:
+        size = min(500, needed - len(rows))
+        batch = await db._select(table, filters, NOID, [(date_field, -1), (id_field, -1)], size, len(rows))
+        rows.extend(batch)
+        if len(batch) < size:
+            break
+    return rows
+
+
+def _statement_page(items: list[dict], offset: int, limit: int) -> dict:
+    # Identifiers are stable tie breakers when several events share a date.
+    items.sort(key=lambda row: (row["date"], row["id"], row["kind"]), reverse=True)
+    page = items[offset:offset + limit]
+    return {"items": page, "next_offset": offset + limit if len(items) > offset + limit else None}
+
+
+@api_router.get("/personal/statement/{year}/{month}")
+async def personal_statement(year: int, month: int, offset: int = Query(0, ge=0, le=10000),
+                             limit: int = Query(50, ge=1, le=100), user: dict = Depends(get_user)):
+    if not 2000 <= year <= 2200 or not 1 <= month <= 12:
+        raise HTTPException(400, "Período inválido.")
+    family_id, user_id = await require_personal_scope(user)
+    start = date(year, month, 1)
+    end = date(year + (month == 12), 1 if month == 12 else month + 1, 1)
+    scope = {"family_id": family_id, "owner_user_id": user_id, "occurred_on": {"$gte": start, "$lt": end}}
+    needed = offset + limit + 1
+    items = []
+    for row in await _statement_rows("personal_income_transactions", scope, "occurred_on", "transaction_id", needed):
+        items.append({"id": row["transaction_id"], "kind": "income", "date": str(row["occurred_on"]),
+                      "amount": float(row["amount"]), "description": row["description"], "status": "confirmed"})
+    for row in await _statement_rows("personal_expense_transactions", scope, "occurred_on", "transaction_id", needed):
+        items.append({"id": row["transaction_id"], "kind": "expense", "date": str(row["occurred_on"]),
+                      "amount": float(row["total_amount"]), "personal_amount": float(row["personal_amount"]),
+                      "family_amount": float(row["family_amount"]), "scope": row["scope"],
+                      "description": row["description"], "status": "confirmed"})
+    for row in await _statement_rows("personal_family_transfers", scope, "occurred_on", "transfer_id", needed):
+        items.append({"id": row["transfer_id"], "kind": row["direction"], "date": str(row["occurred_on"]),
+                      "amount": float(row["amount"]), "description": row["description"], "status": "confirmed"})
+    if (year, month) == (local_today().year, local_today().month):
+        pending_scope = {"family_id": family_id, "contributor_id": user_id, "status": "pending"}
+        for row in await _statement_rows("pending_family_contributions", pending_scope, "requested_on", "contribution_id", needed):
+            items.append({"id": str(row["contribution_id"]), "kind": "personal_to_family_transfer",
+                          "date": str(row["requested_on"]), "amount": float(row["amount"]),
+                          "description": row["description"], "status": "pending"})
+    return {"year": year, "month": month, **_statement_page(items, offset, limit)}
+
+
+@api_router.get("/family/statement/{year}/{month}")
+async def family_statement(year: int, month: int, offset: int = Query(0, ge=0, le=10000),
+                           limit: int = Query(50, ge=1, le=100), user: dict = Depends(get_user)):
+    if not 2000 <= year <= 2200 or not 1 <= month <= 12:
+        raise HTTPException(400, "Período inválido.")
+    family_id, _, membership = await require_family_membership_scope(user)
+    start = date(year, month, 1)
+    end = date(year + (month == 12), 1 if month == 12 else month + 1, 1)
+    needed = offset + limit + 1
+    items = []
+    scope = {"family_id": family_id, "occurred_on": {"$gte": start, "$lt": end}}
+    for row in await _statement_rows("family_financial_movements", scope, "occurred_on", "movement_id", needed):
+        kind = row["kind"]
+        description = "Contribuição para a família" if kind in {"cash_contribution", "personal_to_family_transfer"} else family_safe_movement_description(row)
+        items.append({"id": row["movement_id"], "kind": kind, "date": str(row["occurred_on"]),
+                      "amount": float(row["amount"]), "description": description,
+                      "contributor_id": row.get("created_by_user_id"), "category_id": row.get("category_id"),
+                      "status": "confirmed"})
+    categories = await db.categories.find({"family_id": family_id}, NOID).to_list(500)
+    category_by_id = {row["category_id"]: row for row in categories}
+    paid_bills = await db.bill_payments.find({"family_id": family_id, "year": year, "month": month}, NOID).to_list(1000)
+    paid_cash_categories = {row.get("category_id") for row in items
+                            if row["kind"] == "family_cash_expense" and row.get("date", "").startswith(f"{year:04d}-{month:02d}-")}
+    _, _, budget_values = await load(family_id, year)
+    for payment in paid_bills:
+        category_id = payment.get("category_id")
+        category = category_by_id.get(category_id)
+        if not category or category_id in paid_cash_categories:
+            continue
+        value = budget_values.get((month, category_id), category.get("default_value", 0))
+        items.append({"id": f"bill:{category_id}:{year}:{month}", "kind": "bill_payment",
+                      "date": str(payment.get("paid_at") or f"{year:04d}-{month:02d}-01")[:10],
+                      "amount": float(value or 0), "description": f"Conta paga: {category['name']}",
+                      "status": "confirmed"})
+    if membership.get("role") in {"owner", "admin"} and (year, month) == (local_today().year, local_today().month):
+        for row in await _statement_rows("pending_family_contributions", {"family_id": family_id, "status": "pending"}, "requested_on", "contribution_id", needed):
+            items.append({"id": str(row["contribution_id"]), "kind": "personal_to_family_transfer",
+                          "date": str(row["requested_on"]), "amount": float(row["amount"]),
+                          "description": "Contribuição aguardando confirmação", "contributor_id": row["contributor_id"], "status": "pending"})
+    return {"year": year, "month": month, **_statement_page(items, offset, limit)}
+
+
 @api_router.get("/family/reimbursements")
 async def list_family_reimbursements(user: dict = Depends(get_user)):
     family_id, user_id, membership = await require_family_membership_scope(user)
@@ -2262,6 +2360,11 @@ async def load(family_id: str, year: int):
     cats = await db.categories.find({"family_id": family_id}, {"_id": 0, "created_at": 0}).sort("order", 1).to_list(500)
     entries = await db.entries.find({"family_id": family_id, "year": year}, NOID).to_list(10000)
     emap = {(e["month"], e["ref_id"]): e["value"] for e in entries}
+    history = await db.recurring_default_history.find({"family_id": family_id, "year": year,
+                                                       "ref_type": {"$in": ["member", "category"]}}, NOID).to_list(6000)
+    # An explicit monthly entry always wins over the archived recurring default.
+    for row in history:
+        emap.setdefault((row["month"], row["ref_id"]), row["value"])
     return members, cats, emap
 
 

@@ -11,7 +11,8 @@ import { brl, MONTHS } from "@/src/format";
 import { useMonth } from "@/src/month";
 import { useFamilyFinancialSummary } from "@/src/queries";
 import { makeStyles, useTheme } from "@/src/theme";
-import { Avatar, ErrorState, FONT, Loading, MonthSelector, Tap } from "@/src/ui";
+import { Avatar, BigButton, ErrorState, FONT, Icon, Loading, MonthSelector, Tap } from "@/src/ui";
+import { useContributionNotifications } from "@/src/contribution-notifications";
 
 type PersonalSummary = { income: number; planned_income?: number; expenses: number; personal_expenses: number; family_paid_expenses: number; cash_transfers_out: number; total_outflows?: number; balance: number };
 type PendingContribution = { contributor_id: string; amount: number };
@@ -32,6 +33,8 @@ export default function Home() {
     if (params.area === "personal" || params.area === "family") setArea(params.area);
   }, [params.area]);
   const family = useFamilyFinancialSummary(year, month);
+  const notifications = useContributionNotifications();
+  const unread = notifications.data?.filter((notice) => !notice.read_at).length ?? 0;
   const personal = useQuery({
     queryKey: ["personal-summary", user?.user_id, year, month],
     queryFn: () => api<PersonalSummary>(`/personal/summary/${year}/${month}`),
@@ -55,6 +58,12 @@ export default function Home() {
             {user?.picture ? <Image source={{ uri: user.picture }} style={styles.photo} contentFit="cover" /> : <Avatar name={user?.name ?? "?"} color={colors.brandPrimary} size={48} />}
           </Tap>
           <View style={{ flex: 1 }}><Text style={styles.greeting}>Olá, {user?.name?.split(" ")[0]}</Text><Text style={styles.subtitle}>Resumo de {MONTHS[month - 1]}</Text></View>
+          <Tap testID="home-notifications" onPress={() => router.push("../notificacoes")} style={styles.notificationButton}>
+            <View accessible accessibilityRole="button" accessibilityLabel={`Notificações${unread ? `, ${unread} não lidas` : ""}`}>
+              <Icon name="bell-outline" size={24} color={colors.brandPrimary} />
+              {unread > 0 ? <Text style={styles.notificationCount}>{unread > 99 ? "99+" : unread}</Text> : null}
+            </View>
+          </Tap>
           <Tap testID="home-profile-access" onPress={() => router.push("/perfil")} style={styles.profileButton}><Text style={styles.profileButtonText}>Meu Perfil</Text></Tap>
         </View>
         <MonthSelector year={year} month={month} onShift={shift} />
@@ -69,6 +78,7 @@ export default function Home() {
       ) : (
         <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={active.isRefetching} onRefresh={() => { void active.refetch(); }} tintColor={colors.brandPrimary} />}>
           <Text style={styles.sectionTitle}>{area === "family" ? "Orçamento da Família" : "Meu orçamento"}</Text>
+          <BigButton testID="open-financial-statement" title={`Ver extrato ${area === "family" ? "da família" : "pessoal"}`} icon="format-list-bulleted" variant="secondary" onPress={() => router.push(`../extrato?scope=${area}`)} />
           {area === "family" ? <FamilySummary data={family.data!} /> : <PersonalSummaryCard data={personal.data as PersonalSummary} pendingAmount={isCurrentMonth ? pendingAmount : undefined} />}
         </ScrollView>
       )}
@@ -136,6 +146,8 @@ const useStyles = makeStyles((c) => ({
   greeting: { fontFamily: FONT.xbold, fontSize: 24, color: c.onSurface },
   subtitle: { fontFamily: FONT.regular, fontSize: 15, color: c.muted },
   profileButton: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: c.successSoft },
+  notificationButton: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: 22, backgroundColor: c.successSoft },
+  notificationCount: { position: "absolute", right: -8, top: -6, minWidth: 18, textAlign: "center", borderRadius: 9, backgroundColor: c.brandPrimary, color: c.onBrandPrimary, fontFamily: FONT.bold, fontSize: 11 },
   profileButtonText: { fontFamily: FONT.bold, fontSize: 14, color: c.brandPrimary },
   switchRow: { flexDirection: "row", gap: 8 },
   switchButton: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 46, borderRadius: 16, backgroundColor: c.surfaceTertiary, paddingHorizontal: 8 },

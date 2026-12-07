@@ -56,6 +56,7 @@ def make_personal_db():
             "kind": "income", "name": "Salário", "default_value": 2000,
         }]),
         personal_financial_entries=Collection(),
+        recurring_default_history=Collection(),
         personal_expense_transactions=Collection([
             {"transaction_id": "exp-personal", "family_id": "fam-test", "owner_user_id": "adult-a", "occurred_on": period,
              "description": "Gasto pessoal", "total_amount": 150, "personal_amount": 150, "family_amount": 0},

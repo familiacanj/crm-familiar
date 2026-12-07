@@ -268,12 +268,14 @@ class SupabaseDB:
             return []
         return data if isinstance(data, list) else [data]
 
-    async def _select(self, table, filters, projection, sorts, limit):
+    async def _select(self, table, filters, projection, sorts, limit, offset=0):
         params = _filter_params(filters)
         params.append(("select", "*"))
-        for field, direction in sorts:
-            params.append(("order", f"{field}.{'asc' if direction >= 0 else 'desc'}"))
+        if sorts:
+            params.append(("order", ",".join(f"{field}.{'asc' if direction >= 0 else 'desc'}" for field, direction in sorts)))
         params.append(("limit", str(limit)))
+        if offset:
+            params.append(("offset", str(offset)))
         rows = await self._request("GET", table, params=params, prefer="")
         return _projection(rows, projection)
 

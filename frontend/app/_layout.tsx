@@ -88,6 +88,8 @@ function Gate() {
         <Stack.Screen name="family-budget-admin" />
         <Stack.Screen name="report-password-reset" />
         <Stack.Screen name="minor-guardians" />
+        <Stack.Screen name="notificacoes" />
+        <Stack.Screen name="extrato" />
       </Stack.Protected>
       {/* Keep the invite route deep-linkable without making it the default root route. */}
       <Stack.Screen name="invite" />

@@ -337,3 +337,8 @@ Instalacao limpa isolada e testes SQL parciais foram repetidos localmente; a hom
 Contribuicoes: permissoes de escrita de pendencias e auditoria de solicitacao foram reforcadas localmente. Identificacao do administrador iniciador, revisao integral e homologacao continuam pendentes.
 
 Restricoes locais protegem alguns registros financeiros contra cascatas. Saida de familias, desativacao e exclusao de contas ainda requerem implementacao compatível com retencao antes de homologacao.
+
+
+## Versão 3.0 — 06/12/2026 — estado de implementação local
+
+Continuidade em `codex/crm-integrated-review`: planejamento recorrente consulta snapshots históricos; RLS de planejamento pessoal exige vínculo à família; extratos mensais pessoal/familiar foram ligados à API e à UI; eventos de contribuição foram reunidos na Central de Notificações. Migrações e testes SQL rodados somente nos dois bancos Docker isolados. Backend isolado (104 testes), TypeScript, ESLint e build PWA passaram. A suíte de integração remota não foi homologada; não publicar até completar fechamento, E2E autenticado permitido, auditoria operacional e demais funcionalidades pendentes.

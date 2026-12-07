@@ -14,7 +14,6 @@ import { makeStyles, useTheme } from "@/src/theme";
 import { Avatar, BigButton, ErrorState, FONT, Icon, Loading, Tap } from "@/src/ui";
 
 type PendingContribution = { contribution_id: string; contributor_id: string; amount: number; requested_on: string };
-type ContributionNotice = { event_id: string; event_type: "requested" | "confirmed" | "rejected"; read_at: string | null };
 
 export default function Familia() {
   const styles = useStyles();
@@ -41,14 +40,6 @@ export default function Familia() {
   const [possibleDuplicate, setPossibleDuplicate] = useState(false);
   const directKey = useRef<string | null>(null);
   const pending = useQuery({ queryKey: ["pending-contributions", user?.family_id], queryFn: () => api<PendingContribution[]>("/family/contributions/pending"), enabled: !!user?.family_id });
-  const notices = useQuery({ queryKey: ["contribution-notices", user?.family_id, user?.user_id], queryFn: () => api<ContributionNotice[]>("/family/contributions/notifications"), enabled: !!user?.family_id });
-
-  const readNotice = async (eventId: string) => {
-    try {
-      await api(`/family/contributions/notifications/${eventId}/read`, { method: "POST" });
-      await notices.refetch();
-    } catch (e: any) { setFamilyActionError(e?.message ?? "Não foi possível marcar a notificação."); }
-  };
 
   const decide = async (item: PendingContribution, decision: "confirmed" | "rejected") => {
     const reason = (decisionReason[item.contribution_id] ?? "").trim();
@@ -164,6 +155,7 @@ export default function Familia() {
           {user?.is_superadmin ? (
             <BigButton testID="family-platform-admin-button" title="Painel Administrativo" icon="shield-account" variant="secondary" onPress={() => router.push("/platform-admin")} />
           ) : null}
+          <BigButton testID="family-statement-open" title="Ver extrato da família" icon="format-list-bulleted" variant="secondary" onPress={() => router.push("../extrato?scope=family")} />
           {welcomeVisible ? (
             <View style={styles.welcome} testID="family-created-welcome">
               <Text style={styles.welcomeTitle}>Sua família foi criada com sucesso!</Text>
@@ -187,13 +179,6 @@ export default function Familia() {
           ) : null}
           {familyActionError ? <Text style={styles.inviteError} testID="family-action-error">{familyActionError}</Text> : null}
 
-          {notices.data?.some((notice) => !notice.read_at) ? <View style={styles.card} testID="contribution-notices">
-            <Text style={styles.section}>Notificações de contribuições</Text>
-            {notices.data.filter((notice) => !notice.read_at).map((notice) => <View key={notice.event_id} style={{ gap: 6 }}>
-              <Text style={styles.uName}>{notice.event_type === "requested" ? "Uma contribuição aguarda confirmação." : notice.event_type === "confirmed" ? "Uma contribuição foi confirmada." : "Uma contribuição foi recusada."}</Text>
-              <BigButton testID={`read-contribution-notice-${notice.event_id}`} title="Marcar como lida" variant="ghost" onPress={() => void readNotice(notice.event_id)} />
-            </View>)}
-          </View> : null}
 
           {pending.data?.length ? <View style={styles.card} testID="pending-contributions">
             <Text style={styles.section}>Contribuições aguardando confirmação</Text>

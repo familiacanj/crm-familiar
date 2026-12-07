@@ -64,6 +64,7 @@ def test_private_month_summary_is_owner_only_even_for_family_manager(monkeypatch
         personal_financial_entries=Collection([
             {"family_id": "fam-a", "owner_user_id": "member", "item_id": "salary-member", "year": 2026, "month": 11, "value": 3500},
         ]),
+        recurring_default_history=Collection(),
         personal_expense_transactions=Collection(), personal_income_transactions=Collection(), personal_family_transfers=Collection(),
         family_financial_movements=Collection(), family_reimbursements=Collection(), family_reimbursement_payments=Collection(),
     )
@@ -83,6 +84,7 @@ def test_personal_write_cannot_target_another_users_item(monkeypatch):
             {"family_id": "fam-a", "owner_user_id": "member-b", "item_id": "private-b", "kind": "variable", "name": "Privado", "default_value": 0},
         ]),
         personal_financial_entries=Collection(),
+        recurring_default_history=Collection(),
     )
     monkeypatch.setattr(server, "db", db)
     with pytest.raises(HTTPException) as exc:
@@ -107,6 +109,7 @@ def test_personal_list_and_year_include_only_the_authenticated_owner(monkeypatch
             {"family_id": "fam-a", "owner_user_id": "member", "item_id": "other", "kind": "income", "name": "Privado de outra pessoa", "default_value": 4000},
         ]),
         personal_financial_entries=Collection(),
+        recurring_default_history=Collection(),
         personal_expense_transactions=Collection(), personal_income_transactions=Collection(), personal_family_transfers=Collection(),
         family_financial_movements=Collection(), family_reimbursements=Collection(), family_reimbursement_payments=Collection(),
     )
@@ -126,6 +129,7 @@ def test_monthly_override_does_not_mutate_recurring_salary(monkeypatch):
         family_memberships=Collection([{"family_id": "fam-a", "user_id": "user-a", "role": "member"}]),
         personal_financial_items=Collection([item]),
         personal_financial_entries=Collection(),
+        recurring_default_history=Collection(),
         personal_expense_transactions=Collection(), personal_income_transactions=Collection(), personal_family_transfers=Collection(),
         family_financial_movements=Collection(), family_reimbursements=Collection(), family_reimbursement_payments=Collection(),
     )
@@ -139,6 +143,28 @@ def test_monthly_override_does_not_mutate_recurring_salary(monkeypatch):
     assert nov["planned_income"] == 2100
     assert dec["planned_income"] == 2000
     assert item["default_value"] == 2000
+
+
+def test_archived_personal_default_applies_only_when_month_has_no_override(monkeypatch):
+    db = SimpleNamespace(
+        family_memberships=Collection([{"family_id": "fam-a", "user_id": "user-a", "role": "member"}]),
+        personal_financial_items=Collection([{"family_id": "fam-a", "owner_user_id": "user-a", "item_id": "salary", "kind": "income", "name": "Salário", "default_value": 3000}]),
+        personal_financial_entries=Collection([
+            {"family_id": "fam-a", "owner_user_id": "user-a", "item_id": "salary", "year": 2025, "month": 11, "value": 1800},
+        ]),
+        recurring_default_history=Collection([
+            {"family_id": "fam-a", "owner_user_id": "user-a", "ref_type": "personal", "ref_id": "salary", "year": 2025, "month": 10, "value": 2000},
+            {"family_id": "fam-a", "owner_user_id": "user-a", "ref_type": "personal", "ref_id": "salary", "year": 2025, "month": 11, "value": 2200},
+        ]),
+        personal_expense_transactions=Collection(), personal_income_transactions=Collection(), personal_family_transfers=Collection(),
+        family_financial_movements=Collection(), family_reimbursements=Collection(), family_reimbursement_payments=Collection(),
+    )
+    monkeypatch.setattr(server, "db", db)
+    user = {"user_id": "user-a", "family_id": "fam-a"}
+    oct_summary = asyncio.run(server.personal_summary(2025, 10, user))
+    nov_summary = asyncio.run(server.personal_summary(2025, 11, user))
+    assert oct_summary["planned_income"] == 2000
+    assert nov_summary["planned_income"] == 1800
 
 
 def test_personal_year_balance_includes_transfer_outflows(monkeypatch):
@@ -170,6 +196,14 @@ def test_migration_is_additive_owner_rls_and_does_not_reclassify_existing_entrie
     assert "update public.entries" not in migration.lower()
     assert "delete from public.entries" not in migration.lower()
     assert "delete from" not in migration.lower()
+    membership = (Path(server.__file__).resolve().parents[1] / "supabase/migrations/20261207002123_personal_planning_family_membership.sql").read_text(encoding="utf-8")
+    assert membership.count("exists (") == 4
+    assert "with check" in membership.lower()
+    assert "family_memberships m where m.family_id=personal_financial_entries.family_id" in membership
+    history = (Path(server.__file__).resolve().parents[1] / "supabase/migrations/20261207002059_snapshot_recurring_defaults.sql").read_text(encoding="utf-8")
+    assert "on conflict (family_id,ref_type,ref_id,year,month) do nothing" in history
+    assert "interval '1 month'" in history
+    assert "create trigger capture_category_default_history" in history
     source = Path(server.__file__).read_text(encoding="utf-8")
     year_table = source.split("async def year_table", 1)[1].split("def money", 1)[0]
     assert "personal_financial" not in year_table

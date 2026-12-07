@@ -110,3 +110,12 @@ Instalacao limpa local adicional aplicou 36 migracoes com a variante de homologa
 A tabela de pendencias foi protegida contra escrita direta do papel da API e recebeu auditoria de solicitacao no ambiente local. A auditoria ainda precisa identificar o administrador iniciador em entrega direta; validacao integral, notificacoes unificadas e homologacao continuam pendentes.
 
 Restricoes locais de chaves estrangeiras impedem algumas exclusoes em cascata de registros financeiros. O fluxo de desativacao e os efeitos sobre exclusao de contas ainda precisam ser implementados e homologados antes da publicacao.
+
+
+## Estado técnico local — 06/12/2026
+
+- Planejamento recorrente: snapshots por família/referência/ano/mês são capturados antes de uma mudança e prevalecem apenas quando não existe valor mensal explícito. O valor recorrente atual segue editável para períodos abertos; não há reconstrução retroativa de alterações anteriores à migração.
+- Isolamento: titular só pode escrever planejamento pessoal numa família de que participa. Políticas de leitura de responsável por menor permanecem separadas; testes com identidades, famílias e dados sintéticos passaram nas duas bases locais.
+- Extratos: endpoints de leitura pessoal/familiar trazem lançamentos confirmados e pendências com status distinto; itens pessoais não entram no extrato familiar. Pagamentos de contas são incluídos; a saída de caixa correspondente não é duplicada.
+- Notificações: a Central consome eventos existentes de contribuição e altera o `read_at` do evento, sem criar outra cópia do aviso. Comunicados gerais/familiares, push e avisos automáticos de vencimento ainda não foram implementados.
+- Limites: endpoints e UI não foram homologados em sessão autenticada; três testes legados apontam para preview externo e ficaram fora do conjunto isolado. Fechamento integral, auditoria operacional e edição/exclusão continuam pendentes.

@@ -335,3 +335,5 @@ O banco local passou a exigir vinculo de contribuicao confirmada para novos cred
 Instalacao limpa isolada e testes SQL parciais foram repetidos localmente; a homologacao e as funcionalidades financeiras integrais continuam em andamento.
 
 Contribuicoes: permissoes de escrita de pendencias e auditoria de solicitacao foram reforcadas localmente. Identificacao do administrador iniciador, revisao integral e homologacao continuam pendentes.
+
+Restricoes locais protegem alguns registros financeiros contra cascatas. Saida de familias, desativacao e exclusao de contas ainda requerem implementacao compatível com retencao antes de homologacao.

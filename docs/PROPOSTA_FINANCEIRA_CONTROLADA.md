@@ -108,3 +108,5 @@ Protecao local exige vinculo confirmado para novos creditos familiares, com test
 Instalacao limpa local adicional aplicou 36 migracoes com a variante de homologacao para superadministrador e passou oito testes SQL. O teste de privacidade exigiu correcao do trigger adiado; seguranca de todas as operacoes e homologacao por navegador permanecem pendentes.
 
 A tabela de pendencias foi protegida contra escrita direta do papel da API e recebeu auditoria de solicitacao no ambiente local. A auditoria ainda precisa identificar o administrador iniciador em entrega direta; validacao integral, notificacoes unificadas e homologacao continuam pendentes.
+
+Restricoes locais de chaves estrangeiras impedem algumas exclusoes em cascata de registros financeiros. O fluxo de desativacao e os efeitos sobre exclusao de contas ainda precisam ser implementados e homologados antes da publicacao.

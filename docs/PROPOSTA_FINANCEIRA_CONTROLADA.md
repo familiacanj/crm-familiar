@@ -106,3 +106,5 @@ RPC antiga de transferencia imediata foi restrita no Supabase local; a confirmac
 Protecao local exige vinculo confirmado para novos creditos familiares, com testes SQL e concorrencia. Protecao contra todas as escritas privilegiadas e homologacao integrada permanecem pendentes.
 
 Instalacao limpa local adicional aplicou 36 migracoes com a variante de homologacao para superadministrador e passou oito testes SQL. O teste de privacidade exigiu correcao do trigger adiado; seguranca de todas as operacoes e homologacao por navegador permanecem pendentes.
+
+A tabela de pendencias foi protegida contra escrita direta do papel da API e recebeu auditoria de solicitacao no ambiente local. A auditoria ainda precisa identificar o administrador iniciador em entrega direta; validacao integral, notificacoes unificadas e homologacao continuam pendentes.

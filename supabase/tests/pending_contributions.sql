@@ -54,13 +54,21 @@ begin
   v2 := public.decide_family_contribution('qa_pending_family','qa_pending_owner',v.contribution_id,'rejected','Nao recebido');
   if v2.status <> 'rejected' or v2.transfer_id is not null then raise exception 'rejection failed'; end if;
   v := public.record_direct_family_contribution('qa_pending_family','qa_pending_owner','qa_pending_member',30,'Entrega QA','direct-test',null);
+  if exists(select 1 from public.contribution_events where contribution_id=v.contribution_id and event_type='requested') then
+    raise exception 'direct receipt generated a spurious request notice';
+  end if;
   v2 := public.record_direct_family_contribution('qa_pending_family','qa_pending_owner','qa_pending_member',30,'Entrega QA','direct-test',null);
   if v.status <> 'confirmed' or v.contribution_id <> v2.contribution_id then raise exception 'direct receipt not idempotent'; end if;
   v := public.request_family_contribution('qa_pending_family','qa_pending_member',40,'2020-01-01','QA match','qa_match');
   v2 := public.record_direct_family_contribution('qa_pending_family','qa_pending_owner','qa_pending_member',40,'QA match','other-key',v.contribution_id);
   if v2.contribution_id <> v.contribution_id or v2.status <> 'confirmed' then raise exception 'pending match failed'; end if;
+  if exists(select 1 from public.contribution_events where contribution_id=v.contribution_id and event_type='requested' and actor_id <> 'qa_pending_member') then
+    raise exception 'matched member request lost its original actor';
+  end if;
   select count(*) into n from public.contribution_audit where family_id='qa_pending_family' and actor_id='qa_pending_owner';
   if n <> 4 then raise exception 'decision audit missing or duplicated: %',n; end if;
+  select count(*) into n from public.contribution_request_audit where family_id='qa_pending_family';
+  if n <> 4 then raise exception 'request audit missing or duplicated: %',n; end if;
   select count(*) into n from public.contribution_events where family_id='qa_pending_family' and recipient_id='qa_pending_member' and event_type in ('confirmed','rejected');
   if n <> 4 then raise exception 'decision notification missing or duplicated: %',n; end if;
 end $$;

@@ -333,3 +333,5 @@ No desenvolvimento local, o acesso direto a RPC antiga de transferencia foi revo
 O banco local passou a exigir vinculo de contribuicao confirmada para novos creditos familiares. A revisao de outros acessos privilegiados e homologacao completa ainda estao pendentes.
 
 Instalacao limpa isolada e testes SQL parciais foram repetidos localmente; a homologacao e as funcionalidades financeiras integrais continuam em andamento.
+
+Contribuicoes: permissoes de escrita de pendencias e auditoria de solicitacao foram reforcadas localmente. Identificacao do administrador iniciador, revisao integral e homologacao continuam pendentes.

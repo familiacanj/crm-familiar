@@ -100,3 +100,5 @@ Base de pendencias criada apenas no banco local de teste; API, telas, confirmaca
 Integracao local em andamento: envio gera pendencia; gestores podem confirmar, recusar ou registrar entrega direta; UI apresenta pendencias e saldo projetado. Testes automatizados e concorrencia parcial passaram, mas ainda faltam homologacao por navegador, cobertura completa de caminhos legados, auditoria/notificacoes e fechamento integral. Nao publicar como concluido.
 
 Foi adicionada localmente auditoria de decisoes e leitura de notificacoes de contribuicao. Solicitação, ator da entrega direta, cobertura financeira integral e homologacao visual continuam pendentes; nao considerar a funcionalidade concluida.
+
+RPC antiga de transferencia imediata foi restrita no Supabase local; a confirmacao usa funcao privilegiada com verificacao de gestor. Testes basicos e concorrencia passaram, mas revisao de todas as escritas diretas e homologacao autenticada ainda estao pendentes.

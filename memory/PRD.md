@@ -327,3 +327,5 @@ Base de contribuicoes pendentes em desenvolvimento no banco local; nao integrada
 As contribuicoes pendentes estao integradas localmente a API e telas em desenvolvimento. A homologacao completa, os caminhos legados, a auditoria e o fechamento integral ainda estao pendentes; nenhuma publicacao foi realizada.
 
 Implementacao local parcial registra decisoes e notificacoes de contribuicoes. Homologacao por usuarios ficticios, revisao completa dos caminhos de credito e fechamento integral permanecem pendentes.
+
+No desenvolvimento local, o acesso direto a RPC antiga de transferencia foi revogado para o papel da API. Revisao completa de permissoes e homologacao autenticada permanecem pendentes.

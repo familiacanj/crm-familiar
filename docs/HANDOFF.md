@@ -781,3 +781,15 @@ Docker autorizado e engine 29.10.1 confirmado. Preparada pasta isolada C:\crm-lo
 - Próxima etapa de publicação: validar os builds das duas prévias, promover/reimplantar em produção mantendo as variáveis e o login Google originais, e confirmar HTTP 200 para frontend, `/login` e backend `/health`. Não executar `vercel env pull` nem expor valores de configuração.
 - Espaço após preparar a validação isolada: C: 6,88 GB livres; E: 72,53 GB. O diretório de auditoria/reconciliação está em `E:\crm-production-history-audit`; o banco/containers anteriores não foram removidos.
 - A prévia do backend para `4e88170` terminou com status `Ready`, mas o deployment declara `Environment: Preview`; ela não foi promovida para evitar reutilizar variáveis de homologação. A branch `main` recebeu o mesmo commit, porém a Vercel ainda exibia o deployment de 01/12. Será gerado um novo commit de registro para disparar build de produção distinto e verificar separadamente backend/frontend.
+
+## Fechamento da publicação — 07/12/2026
+
+- Supabase produção `iougyvryqotidbhloazg`: 27 migrations pendentes aplicadas; a listagem confirma 55/55 versões em sincronia e `db push --dry-run` confirma banco atualizado. O histórico dos três arquivos-base foi registrado como aplicado sem executar novamente o SQL. Não houve atualização de Vault nem exclusão intencional de registros.
+- GitHub: `codex/crm-integrated-review` e `main` receberam o código integrado. O commit funcional publicado é `4e881702c19219a246cf88001dfd5f4be8504f96`; commits posteriores na branch/main só registram o ambiente de deployment e a validação no HANDOFF/PRD.
+- Vercel backend `crm-familiar`: deployment `GCb8xjgkc77hnv9achXiCkj6HUeX`, `Ready`, produção, origem `main`, commit `4e88170`.
+- Vercel frontend `crm-familiar-web`: deployment `5UQHMmm9xenF3xxBvDzPHrbrFrYg`, `Ready`, produção, origem `main`, commit `4e88170`.
+- Smoke test público: `https://crm-familiar.vercel.app/health` respondeu HTTP 200 com `{"status":"ok"}`; `https://crm-familiar-web.vercel.app/login` respondeu HTTP 200 e título `CRM Familiar`. A tela pública exibe “Entrar com Google”. Nenhuma configuração OAuth, segredo ou variável de produção foi alterada; não iniciamos uma sessão Google. O proprietário fará a homologação autenticada pessoalmente.
+- Os três backups manuais existentes foram conferidos; o mais novo, de 17/11/2026, passou em `pg_restore --list` com 926 itens, sem restauração. Não havia backup recente restaurável; o proprietário aceitou expressamente esse risco, e isso não impediu a publicação.
+- A branch de produção usa o histórico de migration agora alinhado. Os arquivos exclusivos de staging ficaram preservados fora de `supabase/migrations`. O projeto não recebeu configuração local no bundle.
+- Espaço final observado: C: 6,88 GB livres; E: 72,53 GB livres. Nenhum container ou volume anterior foi removido.
+- Limite da homologação desta rodada: verificações de HTTP e renderização foram concluídas; login Google autenticado e jornadas com contas reais não foram executados pelo agente e ficam para a verificação do proprietário.

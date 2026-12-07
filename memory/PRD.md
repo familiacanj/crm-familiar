@@ -390,3 +390,9 @@ Validação repetida nesta revisão: `128 passed` na suíte de backend isolada; 
 O proprietário autorizou a publicação e aceitou o risco referente à ausência de backup restaurável recente. Os três dumps manuais existentes foram verificados; o arquivo mais recente foi listado com `pg_restore` (926 itens), sem restaurar ou alterar dados.
 
 As 27 migrations pendentes de 06–07/12/2026 foram aplicadas ao Supabase de produção `iougyvryqotidbhloazg`. O ledger remoto foi alinhado aos 25 IDs já aplicados e às três migrations-base existentes; a simulação final ficou sem migrations pendentes. Nenhum dado financeiro foi deliberadamente removido, e os segredos do Vault não foram alterados. Push efetuado somente para a branch GitHub `codex/crm-integrated-review` em `75df4a9`; nenhuma promoção da Vercel a produção neste checkpoint. Verificar os dois deployments e fazer a validação HTTP antes de encerrar a publicação.
+
+## Publicação em produção concluída — 07/12/2026
+
+As 27 migrations foram aplicadas ao Supabase original, sem repetir migrations históricas nem alterar Vault. O histórico remoto está sincronizado e o dry-run está limpo. O backup manual mais recente existente (17/11/2026) foi verificado como arquivo legível, mas não restaurado; não havia backup recente, risco aceito expressamente pelo proprietário.
+
+Backend e frontend estão `Ready` em produção pela branch `main`, no commit de código `4e88170`. O backend `/health` e a rota frontend `/login` responderam HTTP 200. A tela exibe o botão de entrada Google; as configurações OAuth originais foram preservadas. A autenticação real será homologada pelo proprietário. Nenhum segredo de homologação local foi publicado.

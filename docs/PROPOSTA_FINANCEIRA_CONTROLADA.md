@@ -89,6 +89,8 @@ As seis decisões foram aprovadas: pendências separadas e saldo projetado; prev
 
 Foi implementada uma primeira camada de edição/exclusão de entradas e despesas pessoais no mês aberto. Despesas mistas sincronizam o vínculo familiar atomicamente; movimentações com pedido de reembolso associado são protegidas contra edição e exclusão; transferência e contribuição confirmadas não entram no fluxo operacional. Cada alteração grava valores anteriores/posteriores, e o titular consulta sua própria trilha sem receber metadados de idempotência. A exclusão exige confirmação na interface. Validação local passou em duas bases fictícias com rollback e nos testes de API. A etapa não está homologada por navegador autenticado e não está liberada para produção.
 
+Também foi implementado localmente o fechamento mensal da família, com resumo agregado, proteção do banco, idempotência e serialização real entre gravações e fechamento. Só proprietário/administrador pode fechar o mês atual. Despesas pessoais puras continuam separadas; parcelas familiares ficam bloqueadas. Testes concorrentes e SQL passaram em duas stacks locais; homologação autenticada e instalação integral limpa permanecem pendentes.
+
 ## Estado da implementação em 06/12/2026
 
 A regra aprovada continua sendo a referência. O bloqueio de saída inversa e de pagamento de reembolso possui proteção parcial local na API e gatilhos testados em Supabase de homologação. Não há ainda fluxo de contribuição pendente implementado, fechamento completo, preservação de recorrências ou matriz de permissões concluída. As migrações parciais não devem ser publicadas isoladamente.

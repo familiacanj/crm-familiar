@@ -22,6 +22,12 @@ O HANDOFF registra evidências e ponto de continuidade. Testes parciais não rep
 - Migrações e testes: a migração foi aplicada às duas bases Docker já existentes; a base E de validação foi atualizada incrementalmente, não criada vazia neste checkpoint. Backend `109 passed` (três módulos externos excluídos), seis scripts frontend, TypeScript, ESLint e build web/PWA passaram.
 - Ainda pendentes: fechamento mensal completo e teste concorrente/virada de mês, homologação autenticada no navegador/PWA, solicitações/aprovações, comunicados e vencimentos, revisão final de relatórios/exportação, revisão integral de privilégios e instalação limpa reproduzível após todas as migrações.
 
+### Atualização de fechamento — 07/12/2026
+
+- Fechamento familiar implementado localmente com snapshot agregado, função idempotente, autorização de owner/admin, proteção de gravações pelo banco e lock transacional comum entre o fechamento e as gravações. Despesas pessoais sem parcela familiar permanecem isoladas.
+- Validado em duas stacks Docker com testes SQL de valores/permissões e duas corridas PostgreSQL reais para as ordens de concorrência. Tela de orçamento permite fechar o mês atual após confirmação e desativa ações de escrita para períodos fechados.
+- Ainda falta homologação autenticada no navegador/PWA e reprodução completa a partir de uma instalação de banco realmente vazia. Fechamento mensal está validado nas operações cobertas, não declarado pronto para produção.
+
 
 ## Atualização de execução local — 06/12/2026
 

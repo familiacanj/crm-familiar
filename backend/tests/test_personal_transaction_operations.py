@@ -113,3 +113,35 @@ def test_personal_audit_is_owner_scoped_and_redacts_operational_fields(monkeypat
     assert "idempotency_key" not in result["items"][0]["before_data"]
     assert result["next_offset"] is None
 
+
+def test_month_close_route_derives_actor_and_period_from_authorized_manager(monkeypatch):
+    async def manager(_): return "family-a", "admin-a", {"role": "admin"}
+    class CloseDB(RPCDB):
+        async def rpc(self, name, args):
+            self.calls.append((name, args))
+            return [{"closed": True}]
+    db = CloseDB()
+    monkeypatch.setattr(server, "require_family_manager_scope", manager)
+    monkeypatch.setattr(server, "local_today", lambda: date(2026, 12, 7))
+    monkeypatch.setattr(server, "db", db)
+    body = server.CloseFamilyFinancialPeriodIn(year=2026, month=12)
+    asyncio.run(server.close_family_financial_period(body, {}))
+    name, args = db.calls[0]
+    assert name == "close_family_financial_period"
+    assert args == {"p_family_id": "family-a", "p_year": 2026, "p_month": 12, "p_actor_id": "admin-a"}
+
+
+def test_month_close_status_marks_calendar_months_read_only(monkeypatch):
+    async def manager(_): return "family-a", "admin-a", {"role": "admin"}
+    db = RPCDB()
+    async def rpc(name, args):
+        db.calls.append((name, args))
+        return [{"closed": False}]
+    db.rpc = rpc
+    monkeypatch.setattr(server, "require_family_manager_scope", manager)
+    monkeypatch.setattr(server, "local_today", lambda: date(2026, 12, 7))
+    monkeypatch.setattr(server, "db", db)
+    result = asyncio.run(server.get_family_financial_period(2026, 11, {}))
+    assert result == {"closed": True, "automatic": True}
+    assert db.calls[0][0] == "get_family_financial_period_closure"
+

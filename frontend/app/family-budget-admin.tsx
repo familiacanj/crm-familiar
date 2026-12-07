@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { FlatList, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -14,6 +15,7 @@ import { makeStyles, useTheme } from "@/src/theme";
 import { Avatar, BigButton, ErrorState, FONT, haptic, Icon, IconCircle, Loading, MonthSelector, Tap } from "@/src/ui";
 
 type Section = "income" | "fixed" | "variable";
+type FinancialPeriod = { closed: boolean; automatic?: boolean };
 const CHIPS: { key: Section; label: string; icon: string }[] = [
   { key: "income", label: "Entradas", icon: "arrow-up-bold" },
   { key: "fixed", label: "Contas da casa", icon: "home-city" },
@@ -35,6 +37,12 @@ export default function Lancar() {
   const [section, setSection] = useState<Section>(params.section ?? "income");
   const { year, month, shift } = useMonth();
   const q = useMonthData(year, month);
+  const periodClosure = useQuery({
+    queryKey: ["family-financial-period", year, month],
+    queryFn: () => api<FinancialPeriod>(`/family/financial-periods/${year}/${month}`),
+  });
+  const periodClosed = periodClosure.data?.closed === true;
+  const periodWriteBlocked = periodClosure.isLoading || periodClosure.isError || periodClosed;
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
 
   useEffect(() => {
@@ -56,6 +64,9 @@ export default function Lancar() {
   const [cashFeedback, setCashFeedback] = useState<string | null>(null);
   const [cashBusy, setCashBusy] = useState(false);
   const [leaveConfirmation, setLeaveConfirmation] = useState(false);
+  const [closeConfirmation, setCloseConfirmation] = useState(false);
+  const [closeBusy, setCloseBusy] = useState(false);
+  const [closeMessage, setCloseMessage] = useState<string | null>(null);
   const cashKey = useRef<string | null>(null);
   useEffect(() => {
     // Clear the transient confirmation when the selected month changes.
@@ -64,6 +75,7 @@ export default function Lancar() {
   }, [year, month]);
 
   const copyPrevious = async () => {
+    if (periodClosed) return;
     setCopying(true);
     try {
       const r = await api<{ copied: number }>(`/month/${year}/${month}/copy-previous`, { method: "POST" });
@@ -78,6 +90,7 @@ export default function Lancar() {
   };
 
   const saveCashExpense = async () => {
+    if (periodClosed) return;
     const amount = Number(cashAmount.trim().replace(/\./g, "").replace(",", "."));
     if (!Number.isFinite(amount) || amount <= 0 || !cashDescription.trim() || !cashCategoryId || !/^\d{4}-\d{2}-\d{2}$/.test(cashDate)) {
       setCashError("Informe a data, o valor, a descrição e a categoria da despesa.");
@@ -112,6 +125,8 @@ export default function Lancar() {
   const actualTotal = rows.reduce((s, r) => s + (r.actual_value ?? 0), 0);
   const isIncome = section === "income";
   const canManageFamily = user?.family_role === "owner" || user?.family_role === "admin";
+  const today = todayLocalIso();
+  const selectedIsCurrentMonth = year === Number(today.slice(0, 4)) && month === Number(today.slice(5, 7));
   const leaveFamily = () => {
     const hasUnsavedInfo = Boolean(cashAmount.trim() || cashDescription.trim() || cashCategoryId || cashDate !== initialCashDate);
     if (hasUnsavedInfo) setLeaveConfirmation(true);
@@ -122,11 +137,29 @@ export default function Lancar() {
     router.replace("/(tabs)/familia");
   };
 
-  const openRow = (r: Row) =>
+  const openRow = (r: Row) => periodWriteBlocked ? undefined :
     router.push({
       pathname: "/editar",
       params: { refType: r.ref_type, id: r.id, name: r.name, icon: r.icon, color: r.color ?? "", kind: r.kind, value: String(r.value), def: String(r.default_value), overridden: r.overridden ? "1" : "0" },
     });
+
+  const closeSelectedMonth = async () => {
+    setCloseBusy(true);
+    setCloseMessage(null);
+    try {
+      const result = await api<{ already_closed: boolean }>("/family/financial-periods/close", {
+        method: "POST", body: { year, month },
+      });
+      setCloseConfirmation(false);
+      setCloseMessage(result.already_closed ? "Este mês já estava fechado." : "Mês fechado. Os valores permanecem disponíveis para consulta.");
+      await invalidateAll();
+      await periodClosure.refetch();
+    } catch (e) {
+      setCloseMessage(e instanceof Error ? e.message : "Não foi possível fechar o mês.");
+    } finally {
+      setCloseBusy(false);
+    }
+  };
 
   if (!canManageFamily) return (
     <View style={[styles.root, { padding: 24, justifyContent: "center" }]} testID="family-budget-manager-only">
@@ -180,12 +213,23 @@ export default function Lancar() {
           ListHeaderComponent={
             <View style={styles.totalBox} testID="section-total">
               <Text style={styles.help}>{HELP[section]}</Text>
+              {periodClosure.isError ? <Text style={styles.closeError} accessibilityRole="alert">Não foi possível verificar o estado do mês. Atualize antes de alterar valores.</Text> : null}
+              {periodClosure.isLoading ? <Text style={styles.closeHelp}>Verificando se o mês está aberto...</Text> : null}
+              {periodClosed ? <Text style={styles.closedNotice} testID="family-period-closed">Este mês está fechado. Os valores permanecem disponíveis para consulta.</Text> : null}
+              {closeMessage ? <Text style={styles.closeMessage} testID="family-period-close-message">{closeMessage}</Text> : null}
+              {!periodWriteBlocked && selectedIsCurrentMonth ? <View style={styles.closeBox}>
+                {closeConfirmation ? <>
+                  <Text style={styles.closeHelp}>O fechamento bloqueia alterações no orçamento familiar e nas despesas pessoais vinculadas à família neste mês. Essa ação não pode ser desfeita.</Text>
+                  <BigButton testID="family-period-close-confirm" title="Confirmar fechamento" icon="lock" variant="danger" loading={closeBusy} disabled={closeBusy} onPress={() => void closeSelectedMonth()} />
+                  <BigButton testID="family-period-close-cancel" title="Cancelar" variant="ghost" disabled={closeBusy} onPress={() => setCloseConfirmation(false)} />
+                </> : <BigButton testID="family-period-close-start" title="Fechar este mês" icon="lock" variant="secondary" onPress={() => setCloseConfirmation(true)} />}
+              </View> : null}
               <Text style={styles.totalLabel}>Total planejado</Text>
               <Text style={[styles.totalValue, { color: isIncome ? colors.success : colors.error }]} testID="section-total-value">{brl(total)}</Text>
               {!isIncome ? <Text style={styles.actualTotal} testID="section-actual-total">Realizado: {brl(actualTotal)}</Text> : null}
               {!isIncome ? (
                 <View style={styles.copyBox}>
-                  <BigButton testID="copy-previous-button" title={`Copiar de ${MONTHS[(month + 10) % 12]}`} icon="content-copy" variant="secondary" onPress={copyPrevious} loading={copying} />
+                  <BigButton testID="copy-previous-button" title={`Copiar de ${MONTHS[(month + 10) % 12]}`} icon="content-copy" variant="secondary" onPress={copyPrevious} loading={copying} disabled={periodWriteBlocked} />
                   {copyMsg ? <Text style={styles.copyMsg} testID="copy-previous-message">{copyMsg}</Text> : null}
                 </View>
               ) : null}
@@ -204,7 +248,7 @@ export default function Lancar() {
                   ? "Anotado neste mês"
                   : "Toque para anotar";
             return (
-              <Tap testID={`row-${item.id}`} onPress={() => openRow(item)} style={styles.row}>
+              <Tap testID={`row-${item.id}`} onPress={() => openRow(item)} style={[styles.row, periodClosed && styles.rowClosed]}>
                 {item.kind === "member" ? (
                   <Avatar name={item.name} color={item.color ?? colors.brandPrimary} size={56} photoUrl={item.photo_url} />
                 ) : (
@@ -222,7 +266,7 @@ export default function Lancar() {
           ListFooterComponent={
             canManageFamily ? (
             <View style={{ gap: 12, marginTop: 8 }}>
-              <BigButton testID="add-item-button" variant="secondary" icon="plus" title={isIncome ? "Adicionar pessoa ou renda" : "Adicionar nova conta"} onPress={() => isIncome ? router.push("/membro") : router.push({ pathname: "/categoria", params: { kind: section } })} />
+              <BigButton testID="add-item-button" variant="secondary" icon="plus" title={isIncome ? "Adicionar pessoa ou renda" : "Adicionar nova conta"} disabled={periodWriteBlocked} onPress={() => isIncome ? router.push("/membro") : router.push({ pathname: "/categoria", params: { kind: section } })} />
               <View style={styles.cashCard} testID="family-cash-expense-admin">
                 <Text style={styles.cashTitle}>Saída do caixa familiar</Text>
                 <Text style={styles.cashHelp}>Somente Proprietário e Administrador podem registrar uma despesa paga pelo caixa.</Text>
@@ -249,7 +293,7 @@ export default function Lancar() {
                     );
                   })}
                 </View>
-                <BigButton testID="family-cash-expense-save" title="Registrar saída do caixa" icon="cash-minus" variant="secondary" onPress={() => void saveCashExpense()} loading={cashBusy} />
+                <BigButton testID="family-cash-expense-save" title="Registrar saída do caixa" icon="cash-minus" variant="secondary" onPress={() => void saveCashExpense()} loading={cashBusy} disabled={periodWriteBlocked} />
                 {cashError ? <Text style={styles.cashError} testID="family-cash-error">{cashError}</Text> : null}
                 {cashFeedback ? <Text style={styles.cashFeedback} testID="family-cash-feedback">{cashFeedback}</Text> : null}
               </View>
@@ -295,12 +339,18 @@ const useStyles = makeStyles((c) => ({
   totalLabel: { fontFamily: FONT.bold, fontSize: 18, color: c.onSurface },
   totalValue: { fontFamily: FONT.xbold, fontSize: 32 },
   actualTotal: { fontFamily: FONT.bold, fontSize: 17, color: c.brandPrimary },
+  closedNotice: { borderRadius: 12, padding: 12, backgroundColor: c.surfaceTertiary, color: c.onSurface, fontFamily: FONT.bold, fontSize: 14 },
+  closeBox: { gap: 8, marginVertical: 8 },
+  closeHelp: { color: c.muted, fontFamily: FONT.regular, fontSize: 13 },
+  closeMessage: { color: c.brandPrimary, fontFamily: FONT.bold, fontSize: 14 },
+  closeError: { color: c.error, fontFamily: FONT.bold, fontSize: 14 },
   copyBox: { marginTop: 12, gap: 8 },
   copyMsg: { fontFamily: FONT.bold, fontSize: 17, color: c.onBrandSecondary, backgroundColor: c.brandSecondary, padding: 12, borderRadius: 12 },
   row: {
     flexDirection: "row", alignItems: "center", gap: 12, minHeight: 80, paddingHorizontal: 12, paddingVertical: 10,
     borderRadius: 20, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border,
   },
+  rowClosed: { opacity: 0.72 },
   avatar: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
   avatarText: { fontFamily: FONT.xbold, fontSize: 24, color: c.onBrand },
   rowName: { fontFamily: FONT.bold, fontSize: 19, color: c.onSurface },

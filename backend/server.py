@@ -284,6 +284,11 @@ class PersonalTransactionUpdateIn(BaseModel):
         return normalized
 
 
+class CloseFamilyFinancialPeriodIn(BaseModel):
+    year: int = Field(ge=2000, le=2200)
+    month: int = Field(ge=1, le=12)
+
+
 class ReportPasswordIn(BaseModel):
     password: str = Field(min_length=8, max_length=128)
 
@@ -1996,6 +2001,33 @@ async def require_family_manager_scope(user: dict) -> tuple[str, str, dict]:
     if membership.get("role") not in {"owner", "admin"}:
         raise HTTPException(403, "Somente proprietário ou administrador pode pagar reembolsos.")
     return family_id, user_id, membership
+
+
+@api_router.get("/family/financial-periods/{year}/{month}")
+async def get_family_financial_period(year: int, month: int, user: dict = Depends(get_user)):
+    family_id, _, _ = await require_family_manager_scope(user)
+    if not 2000 <= year <= 2200 or not 1 <= month <= 12:
+        raise HTTPException(400, "Período inválido.")
+    rows = await db.rpc("get_family_financial_period_closure", {
+        "p_family_id": family_id, "p_year": year, "p_month": month,
+    })
+    result = rows[0] if rows else {"closed": False}
+    if (year, month) < (local_today().year, local_today().month):
+        return {**result, "closed": True, "automatic": not bool(result.get("closure_id"))}
+    return result
+
+
+@api_router.post("/family/financial-periods/close")
+async def close_family_financial_period(body: CloseFamilyFinancialPeriodIn, user: dict = Depends(get_user)):
+    family_id, user_id, _ = await require_family_manager_scope(user)
+    if (body.year, body.month) != (local_today().year, local_today().month):
+        raise HTTPException(400, "O fechamento manual está disponível somente para o mês atual.")
+    rows = await db.rpc("close_family_financial_period", {
+        "p_family_id": family_id, "p_year": body.year, "p_month": body.month, "p_actor_id": user_id,
+    })
+    if not rows:
+        raise HTTPException(503, "Não foi possível fechar o mês familiar.")
+    return rows[0]
 
 
 def summarize_family_financial_movements(

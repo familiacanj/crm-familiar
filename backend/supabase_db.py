@@ -61,6 +61,9 @@ def _or_expression(branches: list[dict[str, Any]]) -> str:
             if isinstance(condition, dict):
                 for operator, value in condition.items():
                     op = {"$gte": "gte", "$gt": "gt", "$lte": "lte", "$lt": "lt", "$eq": "eq"}.get(operator)
+                    if operator == "$exists":
+                        parts.append(f"{field}.{'not.is.null' if value else 'is.null'}")
+                        continue
                     if op is None:
                         raise SupabaseDBError(f"Unsupported OR operator: {operator}")
                     parts.append(f"{field}.{op}.{_postgrest_scalar(value)}")
@@ -217,6 +220,7 @@ class SupabaseDB:
             "personal_financial_entries": "item_id,year,month",
             "family_minor_guardians": "family_id,minor_user_id,guardian_user_id",
             "user_report_password_recovery": "user_id",
+            "notification_reads": "reader_user_id,notification_id",
         }
         for table in (
             "profiles",
@@ -241,6 +245,7 @@ class SupabaseDB:
             "contribution_events",
             "contribution_audit",
             "personal_transaction_audit",
+            "notification_reads",
             "family_minor_guardians",
             "family_report_access_audit",
             "user_report_passwords",

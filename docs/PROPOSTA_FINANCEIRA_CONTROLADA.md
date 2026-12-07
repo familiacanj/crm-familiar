@@ -125,3 +125,10 @@ Restricoes locais de chaves estrangeiras impedem algumas exclusoes em cascata de
 - Extratos: endpoints de leitura pessoal/familiar trazem lançamentos confirmados e pendências com status distinto; itens pessoais não entram no extrato familiar. Pagamentos de contas são incluídos; a saída de caixa correspondente não é duplicada.
 - Notificações: a Central consome eventos existentes de contribuição e altera o `read_at` do evento, sem criar outra cópia do aviso. Comunicados gerais/familiares, push e avisos automáticos de vencimento ainda não foram implementados.
 - Limites: endpoints e UI não foram homologados em sessão autenticada; três testes legados apontam para preview externo e ficaram fora do conjunto isolado. Fechamento integral, auditoria operacional e edição/exclusão continuam pendentes.
+
+## Registro de execução local — 07/12/2026
+
+- Fechamento familiar transacional e proteção de recorrências foram exercitados com concorrência real no Postgres local. Edição/exclusão de lançamentos pessoais tem trilha antes/depois e sincroniza despesas mistas na mesma transação. As migrações correspondentes são locais e não foram publicadas.
+- A Central foi ampliada para comunicados globais/familiares e avisos derivados de vencimentos; contribuições mantêm a tabela de eventos original. Papéis são verificados na API e novamente pelas funções SQL; comunicados registram auditoria e recibos de leitura são separados por usuário.
+- A regressão corrigiu um acesso inválido a `family_id` no gatilho de fechamento de `goal_deposits`, que só contém `goal_id`. Todos os SQL transacionais e concorrência local passaram após o ajuste.
+- Status: mudanças implementadas e testadas apenas em dois bancos Docker isolados já existentes; não houve implantação limpa completa nem homologação autenticada no PWA, push, produção ou alteração de dados reais. Permanecem pendentes pedidos/aprovações, homologação autenticada e instalação integral das migrações desde zero.

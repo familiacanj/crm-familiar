@@ -22,6 +22,7 @@ assert.match(adminScreen, /\/platform-admin\/overview/);
 assert.match(adminScreen, /\/platform-admin\/families/);
 assert.match(adminScreen, /\/platform-admin\/audit/);
 assert.match(adminScreen, /Solicitações de suporte/);
-assert.match(adminScreen, /O envio e a publicação de comunicados não estão habilitados/);
+assert.match(adminScreen, /platform-admin-announcements-open/);
+assert.match(adminScreen, /comunicado\?scope=platform/);
 
-console.log("platform admin routing and UI guards: 11 assertions passed");
+console.log("platform admin routing and UI guards: 12 assertions passed");

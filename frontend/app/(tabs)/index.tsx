@@ -12,7 +12,7 @@ import { useMonth } from "@/src/month";
 import { useFamilyFinancialSummary } from "@/src/queries";
 import { makeStyles, useTheme } from "@/src/theme";
 import { Avatar, BigButton, ErrorState, FONT, Icon, Loading, MonthSelector, Tap } from "@/src/ui";
-import { useContributionNotifications } from "@/src/contribution-notifications";
+import { useNotifications } from "@/src/contribution-notifications";
 
 type PersonalSummary = { income: number; planned_income?: number; expenses: number; personal_expenses: number; family_paid_expenses: number; cash_transfers_out: number; total_outflows?: number; balance: number };
 type PendingContribution = { contributor_id: string; amount: number };
@@ -33,7 +33,7 @@ export default function Home() {
     if (params.area === "personal" || params.area === "family") setArea(params.area);
   }, [params.area]);
   const family = useFamilyFinancialSummary(year, month);
-  const notifications = useContributionNotifications();
+  const notifications = useNotifications();
   const unread = notifications.data?.filter((notice) => !notice.read_at).length ?? 0;
   const personal = useQuery({
     queryKey: ["personal-summary", user?.user_id, year, month],

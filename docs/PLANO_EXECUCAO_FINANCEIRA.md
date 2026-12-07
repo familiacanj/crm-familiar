@@ -4,13 +4,13 @@ Referência: branch `codex/crm-integrated-review`. Não publicar, executar migra
 
 | Etapa | Estado | Dependências e critérios de conclusão |
 | --- | --- | --- |
-| Fechamento mensal | Parcial | Proteger todas as gravações e cascatas, virada e concorrência; testar transações reais, inclusive histórico de recorrências. |
+| Fechamento mensal | Implementado e testado localmente | Locks reais, snapshots, recorrências, virada simulada e proteção contra cascatas passaram; homologação autenticada e instalação limpa integral ainda pendem. |
 | Permissões e privacidade | Parcial | Testar leitura e escrita com todos os perfis, famílias e responsáveis, pela API e pelo banco. |
 | Contribuições | Parcial | Pendência, decisão, recebimento direto, saldos, idempotência, auditoria e notificações completos; testar concorrência e jornadas autenticadas. |
-| Extratos e correções | Pendente | Contribuições e proteção de período; testar edição, exclusão operacional e divisão mista com atomicidade. |
+| Extratos e correções | Implementado localmente | Extratos pessoal/familiar, edição/exclusão auditadas e sincronização mista atômica passaram em testes SQL/API; falta jornada autenticada. |
 | Solicitações e aprovações | Pendente | Extratos, integridade de vínculos e fechamento; testar decisões simultâneas e privacidade. |
 | Auditoria e notificações | Parcial | Eventos comuns para a Central e avisos existentes; rastrear ator correto e alterações financeiras, testar destinatários e deduplicação. |
-| Comunicados e vencimentos | Pendente | Central e permissões; testar destinatários, leitura e datas. |
+| Comunicados e vencimentos | Implementado localmente | Comunicados globais/familiares com autorização SQL, auditoria e avisos derivados de vencimentos; falta validação autenticada no navegador. |
 | Relatórios, exportação e responsividade | Pendente | Cálculos e histórico estabilizados; testar resultados e telas. |
 | Instalação limpa e homologação integrada | Pendente | Reproduzir todas as migrações, executar regressão e validar navegador e PWA com identidades fictícias. |
 
@@ -35,3 +35,12 @@ O HANDOFF registra evidências e ponto de continuidade. Testes parciais não rep
 - Validado: RLS e snapshots em duas bases locais com dados sintéticos e rollback; 104 testes backend locais sem três módulos de integração HTTP legados; TypeScript, ESLint direcionado, build web/PWA. Docker/Postgres local funcional; C: 6,98 GiB e E: 73,44 GiB livres.
 - A validação da base E foi incremental a partir do histórico `20261207001801`; as duas migrações posteriores foram aplicadas e registradas. Não declarar instalação integral do zero nesta etapa.
 - Próximas dependências: homologação autenticada bloqueada pela revisão de segurança anterior; não iniciar API com chave de serviço nem criar identidade até a política permitir. Prosseguir com edição/exclusão operacional e auditoria, depois fechamento concorrente e demais módulos sem depender de autenticação manual. Nenhuma operação remota ou produção.
+
+## Atualização — Central e revisão de fechamento — 07/12/2026
+
+- Comunicados globais (superadministrador) e familiares (owner/admin) entram na Central junto dos eventos de contribuição, sem duplicar esses eventos. O banco valida escopo, papel e conteúdo; grava auditoria; recibos de leitura são individuais e o acesso direto segue fechado.
+- Avisos de vencimento derivam das contas pendentes já consultadas pela tela inicial; o feed não cria cópia de pagamento. Marcar como lido valida que a conta continua visível e pendente para aquela família.
+- Regressão encontrou e corrigiu o gatilho `guard_budget_period`: `goal_deposits` não possui `family_id`; o gatilho agora lê essa coluna opcional de modo seguro, preservando o bloqueio histórico. A migração aditiva `20261207140500_fix_goal_deposit_period_trigger.sql` foi aplicada localmente.
+- Migrações `20261207135757` e `20261207140500` foram aplicadas por `psql` e registradas nos bancos Docker local e de validação E; os arquivos sincronizados nas duas pastas de migração conferem por SHA-256.
+- Todos os 16 testes SQL transacionais passaram em ambas as stacks. Os testes de concorrência de contribuições e as duas ordens fechamento/gravação passaram com sessões PostgreSQL reais. Backend `118 passed` (três módulos antigos que chamam um preview externo ficaram excluídos); os sete scripts frontend, TypeScript, ESLint direcionado e build web/PWA passaram.
+- A validação continua incremental nas stacks existentes. A CLI Supabase não reconhece estes stacks pelo nome; não foi recriado banco nem verificada uma instalação realmente vazia. A homologação autenticada no navegador/PWA permanece bloqueada pela revisão automática anterior (`blocked by policy`), sem novas tentativas de contornar.

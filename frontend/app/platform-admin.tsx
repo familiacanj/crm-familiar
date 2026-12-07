@@ -152,13 +152,13 @@ export default function PlatformAdmin() {
                 <Text style={styles.futureText}>Área reservada para uma etapa futura. Nenhum acesso a dados de famílias é aberto por este painel.</Text>
               </View>
             </View>
-            <View style={styles.futureCard} testID="platform-admin-announcements-placeholder">
+            <Tap testID="platform-admin-announcements-open" onPress={() => router.push("../comunicado?scope=platform")} style={styles.futureCard}>
               <Icon name="bullhorn-outline" size={28} color={colors.onBrandSecondary} />
               <View style={styles.futureCopy}>
                 <Text style={styles.futureTitle}>Comunicados gerais</Text>
-                <Text style={styles.futureText}>Estrutura preparada para rascunhos. O envio e a publicação de comunicados não estão habilitados.</Text>
+                <Text style={styles.futureText}>Publicar um comunicado para as famílias do CRM.</Text>
               </View>
-            </View>
+            </Tap>
 
             <View style={styles.sectionHeading}>
               <Text style={styles.sectionTitle}>Auditoria administrativa</Text>

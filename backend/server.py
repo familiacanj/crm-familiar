@@ -289,6 +289,19 @@ class CloseFamilyFinancialPeriodIn(BaseModel):
     month: int = Field(ge=1, le=12)
 
 
+class AnnouncementIn(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    body: str = Field(min_length=1, max_length=10000)
+
+    @field_validator("title", "body")
+    @classmethod
+    def normalize_announcement_text(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Preencha o título e o comunicado.")
+        return normalized
+
+
 class ReportPasswordIn(BaseModel):
     password: str = Field(min_length=8, max_length=128)
 
@@ -921,6 +934,16 @@ async def platform_admin_audit(user: dict = Depends(require_platform_superadmin)
         raise HTTPException(503, "Não foi possível consultar a auditoria.")
     await record_platform_admin_audit(user["user_id"], "platform.audit.viewed", details={"returned": len(rows)})
     return {"items": rows}
+
+
+@api_router.post("/platform-admin/announcements")
+async def publish_platform_announcement(body: AnnouncementIn, user: dict = Depends(require_platform_superadmin)):
+    rows = await db.rpc("publish_platform_announcement", {
+        "p_actor_id": user["user_id"], "p_title": body.title, "p_body": body.body,
+    })
+    if not rows:
+        raise HTTPException(503, "Não foi possível publicar o comunicado geral.")
+    return rows[0]
 
 
 @api_router.post("/auth/access")
@@ -2231,6 +2254,133 @@ async def read_contribution_notification(event_id: str, user: dict = Depends(get
     if not result.matched_count:
         raise HTTPException(404, "Notificação não encontrada.")
     return {"ok": True}
+
+
+@api_router.get("/notifications")
+async def list_notifications(user: dict = Depends(get_user)):
+    family_id, user_id, _ = await require_family_membership_scope(user)
+    contribution_rows = await db.contribution_events.find(
+        {"family_id": family_id, "recipient_id": user_id}, NOID
+    ).sort("created_at", -1).to_list(500)
+    announcement_rows = await db.platform_announcements.find({
+        "status": "published", "$or": [
+            {"family_id": {"$exists": False}}, {"family_id": family_id},
+        ],
+    }, NOID).sort("published_at", -1).to_list(500)
+    announcement_ids = [str(row["announcement_id"]) for row in announcement_rows]
+    read_rows = await db.notification_reads.find({"reader_user_id": user_id}, NOID).to_list(2000)
+    read_map = {row["notification_id"]: row["read_at"] for row in read_rows}
+    event_messages = {
+        "requested": ("Contribuição", "Uma contribuição aguarda confirmação do recebimento."),
+        "confirmed": ("Contribuição confirmada", "O recebimento da contribuição foi confirmado."),
+        "rejected": ("Contribuição recusada", "Uma contribuição foi recusada pelo administrador."),
+    }
+    items = []
+    for event in contribution_rows:
+        notification_id = f"contribution:{event['event_id']}"
+        title, message = event_messages.get(event.get("event_type"), ("Contribuição", "Há uma atualização sobre uma contribuição."))
+        items.append({
+            "notification_id": notification_id, "kind": "contribution", "title": title,
+            "body": message, "created_at": event["created_at"], "read_at": event.get("read_at"),
+        })
+    for announcement in announcement_rows:
+        announcement_id = str(announcement["announcement_id"])
+        notification_id = f"announcement:{announcement_id}"
+        items.append({
+            "notification_id": notification_id,
+            "kind": "platform_announcement" if announcement.get("family_id") is None else "family_announcement",
+            "title": announcement["title"], "body": announcement["body"],
+            "created_at": announcement.get("published_at") or announcement["created_at"],
+            "read_at": read_map.get(notification_id),
+        })
+    due_data = await upcoming_bills(local_today().isoformat(), 7, family_id)
+    for bill in due_data["bills"]:
+        if bill["paid"]:
+            continue
+        notification_id = f"bill_due:{bill['category_id']}:{bill['year']}-{bill['month']:02d}"
+        days_left = bill["days_left"]
+        timing = "está atrasada" if days_left < 0 else "vence hoje" if days_left == 0 else "vence amanhã" if days_left == 1 else f"vence em {days_left} dias"
+        amount = f"R$ {bill['value']:.2f}".replace(".", ",")
+        items.append({
+            "notification_id": notification_id, "kind": "bill_due",
+            "title": bill["name"],
+            "body": f"Esta conta {timing} ({bill['due_date']}). Valor previsto: {amount}.",
+            "created_at": f"{bill['due_date']}T00:00:00-03:00",
+            "read_at": read_map.get(notification_id),
+        })
+    items.sort(key=lambda row: row["created_at"], reverse=True)
+    return items[:1000]
+
+
+@api_router.post("/notifications/{notification_id}/read")
+async def mark_notification_read(notification_id: str, user: dict = Depends(get_user)):
+    family_id, user_id, _ = await require_family_membership_scope(user)
+    kind, separator, source_id = notification_id.partition(":")
+    if not separator:
+        raise HTTPException(400, "Notificação inválida.")
+    if kind == "contribution":
+        try:
+            uuid.UUID(source_id)
+        except ValueError:
+            raise HTTPException(400, "Notificação inválida.")
+        result = await db.contribution_events.update_one(
+            {"event_id": source_id, "family_id": family_id, "recipient_id": user_id},
+            {"$set": {"read_at": now()}},
+        )
+        if not result.matched_count:
+            raise HTTPException(404, "Notificação não encontrada.")
+        return {"ok": True}
+    if kind == "bill_due":
+        category_id, category_separator, period = source_id.rpartition(":")
+        if not category_separator or not category_id:
+            raise HTTPException(400, "Notificação inválida.")
+        try:
+            year_text, month_text = period.split("-", 1)
+            year, month = int(year_text), int(month_text)
+            if not 2000 <= year <= 2200 or not 1 <= month <= 12:
+                raise ValueError
+        except ValueError:
+            raise HTTPException(400, "Notificação inválida.")
+        upcoming = await upcoming_bills(local_today().isoformat(), 7, family_id)
+        visible = any(bill["category_id"] == category_id and bill["year"] == year and bill["month"] == month and not bill["paid"] for bill in upcoming["bills"])
+        if not visible:
+            raise HTTPException(404, "Aviso de vencimento não encontrado.")
+        await db.notification_reads.update_one(
+            {"reader_user_id": user_id, "notification_id": notification_id},
+            {"$set": {"read_at": now()}}, upsert=True,
+        )
+        return {"ok": True}
+    if kind != "announcement":
+        raise HTTPException(400, "Tipo de notificação inválido.")
+    try:
+        uuid.UUID(source_id)
+    except ValueError:
+        raise HTTPException(400, "Notificação inválida.")
+    announcement = await db.platform_announcements.find_one({
+        "announcement_id": source_id, "status": "published", "family_id": family_id,
+    }, {"announcement_id": 1})
+    if not announcement:
+        announcement = await db.platform_announcements.find_one({
+            "announcement_id": source_id, "status": "published", "family_id": {"$exists": False},
+        }, {"announcement_id": 1})
+    if not announcement:
+        raise HTTPException(404, "Comunicado não encontrado.")
+    await db.notification_reads.update_one(
+        {"reader_user_id": user_id, "notification_id": notification_id},
+        {"$set": {"read_at": now()}}, upsert=True,
+    )
+    return {"ok": True}
+
+
+@api_router.post("/family/announcements")
+async def publish_family_announcement(body: AnnouncementIn, user: dict = Depends(get_user)):
+    family_id, user_id, _ = await require_family_manager_scope(user)
+    rows = await db.rpc("publish_family_announcement", {
+        "p_family_id": family_id, "p_actor_id": user_id, "p_title": body.title, "p_body": body.body,
+    })
+    if not rows:
+        raise HTTPException(503, "Não foi possível publicar o comunicado da família.")
+    return rows[0]
 
 
 @api_router.get("/family/contributions/audit")

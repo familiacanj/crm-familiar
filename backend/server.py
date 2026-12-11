@@ -448,14 +448,21 @@ async def get_user(request: Request) -> dict:
     if not token:
         raise HTTPException(401, "Não autenticado")
 
-    async with httpx.AsyncClient(timeout=20) as hc:
-        response = await hc.get(
-            f"{SUPABASE_URL}/auth/v1/user",
-            headers={
-                "apikey": SUPABASE_PUBLISHABLE_KEY,
-                "Authorization": f"Bearer {token}",
-            },
-        )
+    try:
+        async with httpx.AsyncClient(timeout=20) as hc:
+            response = await hc.get(
+                f"{SUPABASE_URL}/auth/v1/user",
+                headers={
+                    "apikey": SUPABASE_PUBLISHABLE_KEY,
+                    "Authorization": f"Bearer {token}",
+                },
+            )
+    except httpx.RequestError:
+        raise HTTPException(503, "A autenticação está temporariamente indisponível. Tente novamente.") from None
+    if response.status_code == 429 or response.status_code >= 500:
+        # An upstream outage (including Cloudflare 526) is not an invalid session.
+        # Returning 401 would make the frontend sign out a valid user.
+        raise HTTPException(503, "A autenticação está temporariamente indisponível. Tente novamente.")
     if response.status_code != 200:
         raise HTTPException(401, "Sessão inválida")
 
@@ -484,8 +491,16 @@ async def get_user(request: Request) -> dict:
         profile.update(values)
     else:
         values["name"] = google_name
-        await db.profiles.insert_one(values)
-        profile = values
+        try:
+            await db.profiles.insert_one(values)
+            profile = values
+        except SupabaseDBError:
+            # INITIAL_SESSION and SIGNED_IN can load /auth/me concurrently.
+            # Recover only the same authenticated identity, never by email:
+            # an old profile may retain this address after Auth account removal.
+            profile = await db.profiles.find_one({"user_id": user_id}, NOID)
+            if not profile:
+                raise
     memberships = await db.family_memberships.find({"user_id": user_id}, NOID).to_list(100)
     profile["memberships"] = memberships
     active_membership = next((m for m in memberships if m["family_id"] == profile.get("family_id")), None)
